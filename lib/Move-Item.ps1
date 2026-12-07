@@ -1,8 +1,8 @@
-# Moves a file or folder to another drive (with progress), optionally leaving a junction behind
+﻿# Moves a file or folder to another drive (with progress), optionally leaving a junction behind
 # so programs still find the folder at its old location. Started by Open-Report.ps1.
 param([string]$Source, [string]$Destination, [switch]$LeaveLink, [string]$Log)
 
-$Host.UI.RawUI.WindowTitle = "FilesScrubber - moving $(Split-Path $Source -Leaf)"
+$Host.UI.RawUI.WindowTitle = "Dumpé - moving $(Split-Path $Source -Leaf)"
 function Note($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c; if ($Log) { Add-Content -LiteralPath $Log -Value ('{0:yyyy-MM-dd HH:mm:ss}  {1}' -f (Get-Date), $m) -Encoding UTF8 } }
 
 $Source = $Source.TrimEnd('\')
