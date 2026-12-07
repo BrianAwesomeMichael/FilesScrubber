@@ -585,7 +585,7 @@ renderers.overview = function () {
   const lost = DRIVES.reduce((a, d) => { const h = histFor(d.letter); return a + (h.length > 1 ? Math.max(0, h[h.length - 2].f - d.free) : 0); }, 0);
   const wins = [
     ['temps', 'Temp & caches', gb(tempTotal), `${tempSafe.length} locations, safe to clean`, 'var(--ok)'],
-    ['programs', 'Unused programs', gb(uniqSize(unused)), `${unused.length} not used in ${Math.round(DATA.config.unusedProgramDays / 30)}+ months`, 'var(--accent)'],
+    ['programs', 'Unused programs', gb(uniqSize(unused)), `${unused.length || 'None'} ${unused.length ? 'not used' : 'unused'} in ${Math.round(DATA.config.unusedProgramDays / 30)}+ months`, 'var(--accent)'],
     ['files', 'Big & forgotten files', gb(oldBig.reduce((a, f) => a + f.s, 0)), `${oldBig.length} files untouched for ${DATA.config.oldFileYears}+ years`, 'var(--warn)'],
     ['files', 'Added this week', gb(recent.reduce((a, f) => a + f.s, 0)), `${recent.length} big files new in the last ${DATA.config.recentDays} days`, 'var(--accent2)'],
   ];
