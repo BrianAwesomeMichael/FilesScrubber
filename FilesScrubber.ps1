@@ -46,14 +46,14 @@ function Show-ReportToast([string]$statusPath) {
                 $lowestFree = $free / $size
                 $worst = $drive
             }
-            $detail = "$drive $(Format-ToastBytes $free) free"
-            if ([Math]::Abs($change) -ge 100MB) {
+            # only what changed, like the report's banner
+            if ([Math]::Abs($change) -ge 1GB) {
                 $direction = if ($change -lt 0) { 'lost' } else { 'gained' }
-                $detail += " ($direction $(Format-ToastBytes ([Math]::Abs($change))))"
+                "$drive $direction $(Format-ToastBytes ([Math]::Abs($change)))"
             }
-            $detail
         })
-        if (-not $lines.Count) { return }
+        if (-not $worst) { return }
+        if (-not $lines.Count) { $lines = @('No drive lost more than 1 GB since the last scan.') }
         $title = "Report's ready"
         if ($lowestFree -lt 0.05) { $title += ". $worst is almost full" }
         $safeTitle = [Security.SecurityElement]::Escape($title)
