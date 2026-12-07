@@ -278,7 +278,11 @@ static class App
         if (!File.Exists(lockFile)) return false;
         int pid;
         try { pid = int.Parse(File.ReadAllText(lockFile).Trim()); }
-        catch { return true; } // being written right now: a scan is starting
+        catch
+        {
+            // Being written right now (a scan is starting), or a garbled leftover: only trust a fresh one.
+            try { return DateTime.Now - File.GetLastWriteTime(lockFile) < TimeSpan.FromMinutes(2); } catch { return false; }
+        }
         try
         {
             // Only ask whether it exists and what it is: the nightly scan runs elevated, and HasExited on an

@@ -536,4 +536,5 @@ foreach ($g in ($hist | Group-Object { $_.d })) {
 Set-Content -LiteralPath (Join-Path $OutDir 'status.txt') -Value $st -Encoding UTF8
 Remove-Item -LiteralPath $LockFile -Force -ErrorAction SilentlyContinue
 Log ("Done in {0:N0} min. Report: {1}" -f ($finished - $started).TotalMinutes, $reportFile)
-if ($Open) { Start-Process -FilePath (Join-Path $Root 'Open-Report.bat') }
+# the report server runs in its own window (the installed copy has no .bat files)
+if ($Open) { Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $Root 'Open-Report.ps1')`"") }
