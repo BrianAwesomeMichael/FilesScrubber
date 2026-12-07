@@ -214,6 +214,24 @@ dialog label{display:flex;gap:8px;align-items:flex-start;margin-top:12px;color:v
 .toast{background:var(--panel);border:1px solid var(--edge);border-left:3px solid var(--lantern);padding:11px 14px;border-radius:12px;box-shadow:var(--shadow);max-width:420px;animation:fade .2s}
 .toast.ok{border-left-color:var(--ok)} .toast.bad{border-left-color:var(--bad)}
 .kbd{font-size:12px;padding:1px 6px;border:1px solid var(--line2);border-radius:5px;background:var(--panel2)}
+[hidden]{display:none!important}
+.db-overview{margin-top:14px;cursor:pointer;width:100%;text-align:left;display:flex;justify-content:space-between;gap:12px}
+.db-overview:hover{border-color:var(--lantern)}
+.db-stack{display:grid;gap:20px}
+.db-setup{max-width:760px}
+.db-setup li{margin:10px 0}
+.db-setup code{overflow-wrap:anywhere}
+.db-link{border:0;background:none;color:var(--accent);cursor:pointer;text-decoration:underline;padding:6px}
+.db-error{color:var(--bad);margin-top:8px}
+.db-full{color:var(--accent);font-weight:600}
+#db-progress{margin-bottom:16px}
+#db-map{position:relative;height:480px;border-radius:16px;overflow:hidden;background:var(--map-bg);border:1px solid var(--edge);box-shadow:var(--shadow);cursor:pointer}
+#db-map canvas{position:absolute;inset:0;width:100%;height:100%}
+#db-legend{max-height:396px;overflow:auto}
+.db-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.db-label{position:absolute;overflow:hidden;padding:4px;white-space:nowrap}
+.db-label .tag{background:var(--panel);color:var(--text);font-size:11px;pointer-events:auto;cursor:help}
+
 </style>
 </head>
 <body>
@@ -230,6 +248,7 @@ dialog label{display:flex;gap:8px;align-items:flex-start;margin-top:12px;color:v
     <button class="nav" data-sec="files"><span class="ic">▢</span>Biggest files</button>
     <button class="nav" data-sec="temps"><span class="ic">✦</span>Temp &amp; caches<span class="ct" id="ct-temps"></span></button>
     <button class="nav" data-sec="programs"><span class="ic">⬚</span>Programs<span class="ct" id="ct-programs"></span></button>
+    <button class="nav" data-sec="dropbox" hidden><span class="ic">☁</span>Dropbox</button>
     <button class="nav" data-sec="types"><span class="ic">◔</span>File types</button>
     <div class="foot">
       <div id="livepill" class="pill"><span class="dot"></span><span>View only</span></div>
@@ -244,6 +263,7 @@ dialog label{display:flex;gap:8px;align-items:flex-start;margin-top:12px;color:v
     <section class="section on" id="s-overview">
       <div class="hero"><img class="pose" id="hero-pose" alt=""><div class="txt"><h1 id="hero-h">Dumpé</h1><div class="say" id="hero-say"></div><div class="sub" id="ov-sub"></div><div class="tools"><button class="btn pri" data-scan="">Scan all drives</button></div></div><div class="graves" id="ov-graves"></div></div>
       <div class="grid g-drives" id="ov-drives"></div>
+      <button class="card db-overview" id="ov-dropbox" data-go="dropbox" hidden></button>
       <h2 style="margin:28px 0 12px">Quick wins</h2>
       <div class="grid g-wins" id="ov-wins"></div>
       <div class="grid g-2" style="margin-top:28px">
@@ -305,6 +325,48 @@ dialog label{display:flex;gap:8px;align-items:flex-start;margin-top:12px;color:v
       <div id="p-types"></div>
       <div id="p-table"></div>
     </section>
+
+    <section class="section" id="s-dropbox">
+      <div class="top"><div><h1 id="db-title">Dropbox</h1><div class="sub" id="db-sub"></div></div>
+        <div class="tools" id="db-tools" hidden><button class="btn" id="db-scan">Scan again</button><button class="db-link" id="db-disconnect">Disconnect</button></div></div>
+      <div id="db-error" class="banner bad" role="alert" hidden></div>
+      <div id="db-progress" class="banner" role="status" hidden></div>
+      <form class="card db-setup" id="db-setup" hidden>
+        <div>Dropbox lets each person connect their own app. It takes about 5 minutes, once.</div>
+        <ol>
+          <li>Open <code>dropbox.com/developers/apps</code> <button type="button" class="btn" data-db-copy="dropbox.com/developers/apps">Copy</button> and click Create app.</li>
+          <li>Choose Scoped access, then Full Dropbox. Name it anything unique, like <code>Dumpe-&lt;your initials&gt;</code>.</li>
+          <li>On Permissions, tick <code>account_info.read</code>, <code>files.metadata.read</code> and <code>sharing.read</code>, then Submit.</li>
+          <li>On Settings, under Redirect URIs, add <code>http://localhost:53682/</code> <button type="button" class="btn" data-db-copy="http://localhost:53682/">Copy</button> and click Add.</li>
+          <li>Copy the App key from Settings (not the App secret) and paste it here.</li>
+        </ol>
+        <div class="tools"><label for="db-key">App key</label><input class="input" id="db-key" type="text" autocomplete="off" spellcheck="false"><button class="btn pri">Save key</button></div>
+        <div class="db-error" id="db-key-error" role="alert"></div>
+        <p class="muted">Read-only. Dumpé can't change or delete anything in your Dropbox, and never sees your password.</p>
+      </form>
+      <div class="card db-setup" id="db-connect-card" hidden>
+        <button class="btn pri" id="db-connect">Connect Dropbox</button>
+        <div class="sub" id="db-connect-help">Dropbox opens in your browser. Sign in there and allow access.</div>
+        <button class="db-link" id="db-change-key">Change app key</button>
+      </div>
+      <div class="db-stack" id="db-results" hidden>
+        <div class="card" id="db-usage"></div>
+        <div>
+          <h2>Space map</h2>
+          <div class="crumbs" id="db-crumbs"></div>
+          <div class="mapwrap">
+            <div id="db-map"><canvas id="db-canvas"></canvas><canvas id="db-overlay"></canvas><div class="db-labels" id="db-labels"></div></div>
+            <div class="mapside"><div class="card"><h2>Folders here</h2><div id="db-legend" class="list"></div></div></div>
+          </div>
+        </div>
+        <div>
+          <div class="head"><h2>Biggest folders</h2><div class="seg" id="db-filter"><button data-v="all" class="on">All</button><button data-v="sh">Shared</button><button data-v="lo">Not on this PC</button></div></div>
+          <div id="db-folders"></div>
+        </div>
+        <div><div class="head"><h2>Biggest files</h2></div><div id="db-files"></div></div>
+      </div>
+    </section>
+
 
     <!-- TYPES -->
     <section class="section" id="s-types">
@@ -411,11 +473,11 @@ DRIVES.forEach(d => { const walk = n => { if (n.s < MINF && n.depth > 0) return;
 
 /* ---------- api ---------- */
 const OFFLINE = 'Buttons only work inside Dumpé.';
-async function api(path, body) {
+async function api(path, body, quiet = false) {
   if (!LIVE) { if (!$('#dlg').open) toast(OFFLINE, 'bad'); throw new Error('offline'); }
   const r = await fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': TOKEN }, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({ ok: false, error: 'Bad response' }));
-  if (!j.ok) { toast(esc(j.error || 'Failed'), 'bad'); throw new Error(j.error); }
+  if (!j.ok) { if (!quiet) toast(esc(j.error || 'Failed'), 'bad'); throw new Error(j.error || 'Failed'); }
   return j;
 }
 function toast(html, kind) {
@@ -514,15 +576,18 @@ function pathActs(p, s, isFile) {
 /* ---------- navigation ---------- */
 const renderers = {};
 function show(sec) {
+  if (sec === 'dropbox' && !LIVE) return;
+  if (sec === 'dropbox' || sec === 'overview') refreshDropbox();
   $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.sec === sec));
   $$('.section').forEach(s => s.classList.toggle('on', s.id === 's-' + sec));
   if (renderers[sec] && !renderers[sec].done) { renderers[sec](); renderers[sec].done = true; }
   if (sec === 'map') drawMap();
+  if (sec === 'dropbox' && dbRoot) drawDropboxMap();
   history.replaceState(null, '', location.pathname + location.search + '#' + sec);
   window.scrollTo(0, 0);
 }
 $$('.nav').forEach(n => n.onclick = () => show(n.dataset.sec));
-$('#theme').onclick = () => { document.documentElement.classList.toggle('light'); localStorage.fsTheme = document.documentElement.classList.contains('light') ? 'light' : 'dark'; if ($('#s-map').classList.contains('on')) drawMap(); };
+$('#theme').onclick = () => { document.documentElement.classList.toggle('light'); localStorage.fsTheme = document.documentElement.classList.contains('light') ? 'light' : 'dark'; if ($('#s-map').classList.contains('on')) drawMap(); if (dropboxVisible() && dbRoot) drawDropboxMap(); };
 if (localStorage.fsTheme === 'light' || (!localStorage.fsTheme && matchMedia('(prefers-color-scheme: light)').matches)) document.documentElement.classList.add('light');
 function seg(el, cb) { $$('button', el).forEach(b => b.onclick = () => { $$('button', el).forEach(x => x.classList.toggle('on', x === b)); cb(b.dataset.v); }); }
 /* ---------- program and folder types ---------- */
@@ -714,8 +779,8 @@ function sq(items, x, y, w, h, out) {
     i = j;
   }
 }
-function lay(node, x, y, w, h, col, depth, leaves, gone) {
-  gone = gone || (DONE.size > 0 && DONE.has(node.p.toLowerCase()));
+function lay(node, x, y, w, h, col, depth, leaves, gone, done) {
+  gone = gone || (done?.size > 0 && done.has(node.p.toLowerCase()));
   const r = { node, x, y, w, h, kids: [], folder: true, gone }, out = [];
   sq(mapItems(node), x, y, w, h, out);
   // give sub-folders their own shade at the first level where a folder really splits (e.g. steamapps\common\<each game>)
@@ -725,14 +790,14 @@ function lay(node, x, y, w, h, col, depth, leaves, gone) {
     if (depth === 0) c = { h: HUES[i % HUES.length], l: 50, top: i };
     else if (o.it.node && split) c = { h: (col.h + [0, 40, -40, 80, -80, 20, -20, 60, -60][i % 9] + 360) % 360, l: clampL(col.l + [0, 10, -8][i % 3]), top: col.top, split: true };
     else if (o.it.node) c = { h: col.h, l: clampL(col.l + ((i % 3) - 1) * 4), top: col.top, split: col.split };
-    if (o.it.node) { if (o.w * o.h >= 2) r.kids.push(lay(o.it.node, o.x, o.y, o.w, o.h, c, depth + 1, leaves, gone)); else { const lf = { x: o.x, y: o.y, w: o.w, h: o.h, it: { rest: true, parent: o.it.node, v: o.it.v }, c, gone: gone || (DONE.size > 0 && DONE.has(o.it.node.p.toLowerCase())) }; r.kids.push(lf); leaves.push(lf); } }
-    else { const lf = { x: o.x, y: o.y, w: o.w, h: o.h, it: o.it, c, gone: gone || (DONE.size > 0 && !o.it.rest && DONE.has((node.p.replace(/\\$/, '') + '\\' + o.it.file[0]).toLowerCase())) }; r.kids.push(lf); leaves.push(lf); }
+    if (o.it.node) { if (o.w * o.h >= 2) r.kids.push(lay(o.it.node, o.x, o.y, o.w, o.h, c, depth + 1, leaves, gone, done)); else { const lf = { x: o.x, y: o.y, w: o.w, h: o.h, it: { rest: true, parent: o.it.node, v: o.it.v }, c, gone: gone || (done?.size > 0 && done.has(o.it.node.p.toLowerCase())) }; r.kids.push(lf); leaves.push(lf); } }
+    else { const lf = { x: o.x, y: o.y, w: o.w, h: o.h, it: o.it, c, gone: gone || (done?.size > 0 && !o.it.rest && done.has((node.p.replace(/\\$/, '') + '\\' + o.it.file[0]).toLowerCase())) }; r.kids.push(lf); leaves.push(lf); }
   });
   return r;
 }
-function leafFill(lf) {
+function leafFill(lf, color = mapColor) {
   if (lf.gone) return '#17191f';
-  if (mapColor === 'type') return lf.it.rest ? '#4a4f5c' : colorForExt(extOf(lf.it.file[0]));
+  if (color === 'type') return lf.it.rest ? '#4a4f5c' : colorForExt(extOf(lf.it.file[0]));
   return lf.it.rest ? `hsl(${lf.c.h} 14% ${clampL(lf.c.l - 14)}%)` : `hsl(${lf.c.h} 68% ${lf.c.l}%)`;
 }
 function drawMap() {
@@ -750,15 +815,23 @@ function drawMap() {
   $('#tm-empty').style.display = 'none';
   buildExtColors(d);
   if (!mapRoot || !mapRoot.p.toUpperCase().startsWith(mapDrive)) { mapRoot = d.tree; mapSel = null; }
-  const box = $('#tm'), W = box.clientWidth, H = box.clientHeight, dpr = devicePixelRatio || 1;
-  for (const cv of [$('#tmc'), $('#tmo')]) { cv.width = W * dpr; cv.height = H * dpr; }
+  mapHover = null;
+  const result = paintMap(mapRoot, $('#tm'), $('#tmc'), $('#tmo'), leafFill, DONE);
+  mapTree = result.tree;
+  mapCrumbs($('#crumbs'), mapRoot, n => { mapRoot = n; mapSel = null; drawMap(); },
+    `<span class="faint" style="margin-left:10px;font-size:12px">${gb(mapRoot.s)} · ${num(result.count)} blocks · files under ${DATA.config.mapFileMB || 10} MB are grouped into one dim block per folder</span>`);
+  drawLegend(); drawOverlay(); drawSel();
+}
+function paintMap(root, box, canvas, overlay, fill, done) {
+  const W = box.clientWidth, H = box.clientHeight, dpr = devicePixelRatio || 1;
+  for (const cv of [canvas, overlay]) { cv.width = W * dpr; cv.height = H * dpr; }
   const leaves = [];
-  mapTree = lay(mapRoot, 0, 0, W, H, { h: 220, l: 50, top: 0 }, 0, leaves);
-  const ctx = $('#tmc').getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const tree = lay(root, 0, 0, W, H, { h: 220, l: 50, top: 0 }, 0, leaves, false, done);
+  const ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--map-bg').trim() || '#0a0f1f'; ctx.fillRect(0, 0, W, H);
   for (const lf of leaves) {
     const { x, y, w, h } = lf; if (w <= 0 || h <= 0) continue;
-    ctx.fillStyle = leafFill(lf); ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = fill(lf); ctx.fillRect(x, y, w, h);
     if (lf.gone) { if (w > 2.5 && h > 2.5) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.strokeRect(x + .5, y + .5, w - 1, h - 1); } continue; }
     if (w > 3 && h > 3) { // cushion shading
       const g = ctx.createRadialGradient(x + w * .42, y + h * .38, 0, x + w / 2, y + h / 2, Math.max(w, h) * .75);
@@ -769,7 +842,7 @@ function drawMap() {
   }
   // label the biggest blocks so the map reads at a glance
   ctx.font = '600 12px "Segoe UI Variable Text","Segoe UI",system-ui'; ctx.textBaseline = 'top';
-  mapTree.kids.filter(k => k.w > 90 && k.h > 34).forEach(k => {
+  tree.kids.filter(k => k.w > 90 && k.h > 34).forEach(k => {
     const name = k.folder ? k.node.n : k.it.rest ? '' : k.it.file[0]; if (!name) return;
     const txt = name + '  ' + gb(k.folder ? k.node.s : k.it.v);
     ctx.save(); ctx.beginPath(); ctx.rect(k.x, k.y, k.w, k.h); ctx.clip();
@@ -777,14 +850,16 @@ function drawMap() {
     ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(k.x + 4, k.y + 4, tw, 20, 6) : ctx.rect(k.x + 4, k.y + 4, tw, 20); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(txt, k.x + 10, k.y + 8); ctx.restore();
   });
-  // breadcrumbs
-  const chain = []; for (let n = mapRoot; n; n = n.parent) chain.unshift(n);
-  $('#crumbs').innerHTML = chain.map((n, i) => `<button data-i="${i}">${esc(i ? n.n : n.n + '\\')}</button>`).join('<span class="faint">›</span>') + `<span class="faint" style="margin-left:10px;font-size:12px">${gb(mapRoot.s)} · ${num(leaves.length)} blocks · files under ${DATA.config.mapFileMB || 10} MB are grouped into one dim block per folder</span>`;
-  $$('#crumbs button').forEach(b => b.onclick = () => { mapRoot = chain[+b.dataset.i]; mapSel = null; drawMap(); });
-  drawLegend(); drawOverlay(); drawSel();
+  return { tree, count: leaves.length };
 }
-function hitTest(px, py) {
-  let r = mapTree, chain = [r];
+function mapCrumbs(el, root, zoom, suffix, rootName = root => root.n + '\\') {
+  const chain = [];
+  for (let n = root; n; n = n.parent) chain.unshift(n);
+  el.innerHTML = chain.map((n, i) => `<button data-i="${i}">${esc(i ? n.n : rootName(n))}</button>`).join('<span class="faint">›</span>') + suffix;
+  $$('button', el).forEach(b => b.onclick = () => zoom(chain[+b.dataset.i]));
+}
+function hitTest(px, py, tree = mapTree) {
+  let r = tree, chain = [r];
   while (r && r.kids) {
     const k = r.kids.find(k => px >= k.x && px < k.x + k.w && py >= k.y && py < k.y + k.h);
     if (!k) return null;
@@ -793,12 +868,12 @@ function hitTest(px, py) {
   return null;
 }
 function leafPath(h) { const lf = h.leaf; return lf.it.rest ? lf.it.parent.p : lf.it.parent.p.replace(/\\$/, '') + '\\' + lf.it.file[0]; }
-function drawOverlay() {
-  const cv = $('#tmo'), dpr = devicePixelRatio || 1, ctx = cv.getContext('2d');
+function drawOverlay(cv = $('#tmo'), tree = mapTree, hover = mapHover, selection = mapSel) {
+  const dpr = devicePixelRatio || 1, ctx = cv.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
   const box = (r, c, w, dash) => { ctx.setLineDash(dash || []); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.strokeRect(r.x + w / 2, r.y + w / 2, Math.max(0, r.w - w), Math.max(0, r.h - w)); };
-  if (mapHover) { const f = mapHover.chain[mapHover.chain.length - 1]; if (f !== mapTree) box(f, 'rgba(255,255,255,.75)', 1.5, [5, 4]); box(mapHover.leaf, '#fff', 2); }
-  if (mapSel) { const f = mapSel.chain[mapSel.chain.length - 1]; if (f !== mapTree) box(f, '#FFAE56', 2, [6, 4]); box(mapSel.leaf, '#FFAE56', 3); }
+  if (hover) { const f = hover.chain[hover.chain.length - 1]; if (f !== tree) box(f, 'rgba(255,255,255,.75)', 1.5, [5, 4]); box(hover.leaf, '#fff', 2); }
+  if (selection) { const f = selection.chain[selection.chain.length - 1]; if (f !== tree) box(f, '#FFAE56', 2, [6, 4]); box(selection.leaf, '#FFAE56', 3); }
 }
 function drawSel() {
   const el = $('#map-sel');
@@ -1141,13 +1216,260 @@ async function pollStatus() {
 }
 function watchScan() { if (watching) return; watching = true; pollStatus(); setInterval(pollStatus, 8000); }
 
+/* ---------- DROPBOX ---------- */
+let dbStatus, dbData, dbRoot, dbTree, dbTimer, dbFilter = 'all', dbFolderTable;
+let dbRefreshing = false, dbActing = false, dbEditingKey = false, dbError = '';
+let dbRevision = 0;
+let dbShared = new Map();
+const dropboxVisible = () => $('#s-dropbox').classList.contains('on');
+const dbRemainder = n => n.p.endsWith('/…') && /^\(\d+ smaller folders\)$/.test(n.n);
+const dbPath = n => dbRemainder(n) ? n.parent.p : n.p;
+const dbOpenButton = (path, file = false) => `<button class="btn" data-db-open="${esc(path)}" data-db-file="${file}">Open in Dropbox</button>`;
+
+function dbTags(n) {
+  const owner = dbShared.get(n.p.toLowerCase())?.owner || 'someone else';
+  return (n.sh ? `<span class="tag" title="${esc(owner === 'you' ? 'Yours, shared' : 'Shared by ' + owner)}">Shared</span> ` : '') +
+    (n.lo ? '<span class="tag">Not on this PC</span>' : '');
+}
+
+async function refreshDropbox() {
+  if (!LIVE || dbRefreshing || dbActing) return;
+  clearTimeout(dbTimer);
+  dbRefreshing = true;
+  const revision = dbRevision;
+  try {
+    const status = await api('dropbox/status', {}, true);
+    if (revision !== dbRevision) return;
+    dbStatus = status;
+    if (!status.scanned) dbData = dbRoot = null;
+    else if (status.scanned !== dbData?.scanned) {
+      const { data } = await api('dropbox/data', {}, true);
+      if (revision !== dbRevision) return;
+      if (data && data.scanned !== dbData?.scanned) setDropboxData(data);
+    }
+    dbError = '';
+  } catch {
+    if (revision === dbRevision) dbError = 'Could not read Dropbox status.';
+  } finally {
+    dbRefreshing = false;
+    renderDropbox();
+    if (revision !== dbRevision && !dbActing) refreshDropbox();
+    else if (dbStatus?.connecting || dbStatus?.scanning || (dbStatus?.scanned && !dbData)) {
+      dbTimer = setTimeout(refreshDropbox, 1500);
+    }
+  }
+}
+
+function renderDropbox() {
+  const s = dbStatus;
+  const overview = $('#ov-dropbox');
+  overview.hidden = !LIVE;
+  overview.innerHTML = dbData
+    ? `<b>Dropbox: ${gb(dbData.space.used)} of ${gb(dbData.space.allocated)} used</b><span class="muted">Open</span>`
+    : `<b>Dropbox: see where your space goes.</b><span class="muted">${s?.connected ? 'Open' : 'Connect'}</span>`;
+  const setup = !!s && (!s.hasKey || dbEditingKey);
+  $('#db-title').textContent = setup ? 'Set up Dropbox (once)' : 'Dropbox';
+  const minutes = dbData ? Math.max(0, Math.floor((Date.now() / 1000 - isoT(dbData.scanned)) / 60)) : 0;
+  const elapsed = minutes < 60 ? minutes : minutes < 1440 ? Math.floor(minutes / 60) : Math.floor(minutes / 1440);
+  const unit = minutes < 60 ? 'minute' : minutes < 1440 ? 'hour' : 'day';
+  const read = minutes ? elapsed + ' ' + unit + (elapsed === 1 ? '' : 's') + ' ago' : 'just now';
+  $('#db-sub').textContent = dbData ? [s?.name || dbData.account.name, 'read ' + read].filter(Boolean).join(' · ') : (s?.name || '');
+  $('#db-setup').hidden = !setup;
+  $('#db-connect-card').hidden = !s || setup || s.connected;
+  $('#db-connect').textContent = s?.connecting ? 'Waiting for Dropbox…' : 'Connect Dropbox';
+  $('#db-connect').disabled = dbActing || !!s?.connecting;
+  $('#db-connect-help').textContent = s?.connecting ? 'Finish in your browser.' : 'Dropbox opens in your browser. Sign in there and allow access.';
+  $('#db-change-key').hidden = !!s?.connecting;
+  $('#db-tools').hidden = !s?.connected;
+  $('#db-scan').disabled = dbActing || !!s?.scanning;
+  $('#db-disconnect').disabled = dbActing;
+  $('#db-progress').hidden = !s?.scanning && !!(s || dbError);
+  $('#db-progress').textContent = s?.scanning ? `Reading your Dropbox… ${num(s.progress?.files)} files` : 'Reading Dropbox status…';
+  const error = dbError || s?.lastError;
+  $('#db-error').hidden = !error;
+  $('#db-error').textContent = error || '';
+  $('#db-results').hidden = !dbData;
+  if (dropboxVisible() && dbRoot && !$('#db-labels').dataset.drawn) drawDropboxMap();
+}
+
+async function dropboxAction(action, body, onSuccess, inline) {
+  if (dbActing) return false;
+  dbActing = true;
+  dbRevision++;
+  renderDropbox();
+  try {
+    await api('dropbox/' + action, body, !!inline);
+    onSuccess?.();
+  } catch (error) {
+    if (inline) inline.textContent = error.message;
+    return false;
+  } finally {
+    dbActing = false;
+    renderDropbox();
+  }
+  await refreshDropbox();
+  return true;
+}
+
+$('#db-setup').onsubmit = async e => {
+  e.preventDefault();
+  const error = $('#db-key-error');
+  error.textContent = '';
+  const button = $('#db-setup button:not([type])');
+  button.disabled = true;
+  try {
+    await dropboxAction('setkey', { key: $('#db-key').value.trim() }, () => {
+      dbEditingKey = false;
+      $('#db-key').value = '';
+    }, error);
+  } finally {
+    button.disabled = false;
+  }
+};
+$('#db-change-key').onclick = () => { dbEditingKey = true; renderDropbox(); $('#db-key').focus(); };
+$('#db-connect').onclick = () => dropboxAction('connect');
+$('#db-scan').onclick = () => dropboxAction('scan');
+$('#db-disconnect').onclick = () => dialog('<h2>Disconnect Dropbox?</h2><p>You can connect again with the same app key.</p>',
+  () => dropboxAction('disconnect', {}, () => {
+    dbData = dbRoot = null;
+    dbStatus = { hasKey: true };
+  }), 'Disconnect');
+$('#s-dropbox').addEventListener('click', e => {
+  const copy = e.target.closest('[data-db-copy]');
+  if (copy) return copyPath(copy.dataset.dbCopy);
+  const open = e.target.closest('[data-db-open]');
+  if (open) openDropbox(open.dataset.dbOpen, open.dataset.dbFile === 'true');
+});
+function openDropbox(path, file) {
+  api('dropbox/open', { path, file }).catch(() => {});
+}
+
+function setDropboxData(data) {
+  dbData = data;
+  dbRoot = data.tree;
+  delete $('#db-labels').dataset.drawn;
+  dbShared = new Map(data.shared.map(n => [n.p.toLowerCase(), n]));
+  const folders = [];
+  function index(node, parent) {
+    node.parent = parent;
+    if (parent && !dbRemainder(node)) folders.push(node);
+    node.k.forEach(child => index(child, node));
+  }
+  index(dbRoot, null);
+
+  const { used, allocated } = data.space;
+  const top = dbRoot.k.filter(n => !dbRemainder(n)).sort((a, b) => b.s - a.s).slice(0, 6);
+  const pct = bytes => allocated > 0 ? 100 * bytes / allocated : 0;
+  let remaining = used, width = 100;
+  const segment = (bytes, color, label) => {
+    const part = Math.max(0, Math.min(width, pct(bytes)));
+    width -= part;
+    return `<i style="width:${part}%;background:${color}" title="${esc(label)}"></i>`;
+  };
+  const bars = top.map((n, i) => {
+    const bytes = Math.min(n.s, remaining);
+    remaining -= bytes;
+    return segment(bytes, PAL[i % PAL.length], n.n + ' · ' + gb(n.s));
+  }).join('') + segment(remaining, 'var(--faint)', 'Other Dropbox space');
+  const shared = data.shared.filter(n => n.owner !== 'you').reduce((sum, n) => sum + n.s, 0);
+  $('#db-usage').innerHTML = `<div class="head"><b>${gb(used)} of ${gb(allocated)} used</b><span class="muted">${gb(Math.max(allocated - used, 0))} free</span></div>
+    <div class="bar">${bars}</div>
+    <div class="legend">${top.map((n, i) => `<span style="--c:${PAL[i % PAL.length]}">${esc(n.n)}</span>`).join('')}${remaining > 0 ? '<span style="--c:var(--faint)">Other</span>' : ''}</div>
+    ${pct(used) >= 95 ? '<div class="db-full">Almost full.</div>' : ''}
+    ${shared > 1073741824 ? `<div class="sub">Folders others share with you count toward your space: ${gb(shared)}.</div>` : ''}`;
+  const path = { k: 'p', l: 'Path', f: n => `<span class="mono">${esc(n.p)}</span>` };
+  const action = file => ({ k: 'action', l: '', f: n => dbOpenButton(n.p, file) });
+  dbFolderTable = table($('#db-folders'), {
+    rows: () => dbFilter === 'all' ? folders : folders.filter(n => n[dbFilter]),
+    cols: [path, sizeCol, { k: 'f', l: 'Files', num: 1, f: n => num(n.f) },
+      { k: 'tags', l: 'Tags', v: n => Number(!!n.sh) * 2 + Number(!!n.lo), f: dbTags }, action(false)]
+  });
+  table($('#db-files'), {
+    rows: () => data.files,
+    cols: [path, sizeCol, { k: 'm', l: 'Modified', v: n => isoT(n.m), f: n => dateStr(isoT(n.m)) }, action(true)]
+  });
+}
+seg($('#db-filter'), v => { dbFilter = v; dbFolderTable?.(); });
+
+function zoomDropbox(n) {
+  if (dbRemainder(n)) return;
+  dbRoot = n;
+  $('#tip').style.display = 'none';
+  drawDropboxMap();
+}
+function drawDropboxMap() {
+  const { tree, count } = paintMap(dbRoot, $('#db-map'), $('#db-canvas'), $('#db-overlay'), lf => leafFill(lf, 'folder'));
+  dbTree = tree;
+  const labels = $('#db-labels');
+  labels.dataset.drawn = '1';
+  labels.innerHTML = tree.kids.filter(k => k.folder && k.w > 85 && k.h > 50).map(k =>
+    `<div class="db-label" style="left:${k.x}px;top:${k.y + 23}px;width:${k.w}px;height:${k.h - 23}px">${dbTags(k.node)}</div>`).join('');
+  mapCrumbs($('#db-crumbs'), dbRoot, zoomDropbox, `<span class="faint">${gb(dbRoot.s)} · ${num(count)} blocks</span>`, () => 'Dropbox');
+  const items = mapItems(dbRoot);
+  $('#db-legend').innerHTML = items.map((it, i) => {
+    const n = it.node;
+    const name = n?.n || (it.rest ? 'Other files' : it.file[0]);
+    return `<div class="row"><span class="sw" style="background:hsl(${HUES[i % HUES.length]} ${it.rest ? '14% 36%' : '68% 50%'})"></span>
+      <span class="nm" title="${esc(name)}">${n && !dbRemainder(n) ? `<button class="db-link" data-zoom="${i}">${esc(name)}</button>` : esc(name)}</span>
+      ${n ? dbTags(n) : ''}<b>${gb(it.v)}</b></div>`;
+  }).join('') || '<div class="faint">No files here.</div>';
+  $$('[data-zoom]', $('#db-legend')).forEach(b => b.onclick = () => zoomDropbox(items[+b.dataset.zoom].node));
+}
+
+const dbMap = $('#db-map');
+function dbHit(e) {
+  const r = $('#db-overlay').getBoundingClientRect();
+  return hitTest(e.clientX - r.left, e.clientY - r.top, dbTree);
+}
+function dbHideTip() {
+  if (dbTree) drawOverlay($('#db-overlay'), dbTree, null, null);
+  $('#tip').style.display = 'none';
+}
+dbMap.addEventListener('mousemove', e => {
+  const hit = dbHit(e);
+  if (!hit || e.target.closest('.tag')) return dbHideTip();
+  drawOverlay($('#db-overlay'), dbTree, hit, null);
+  const { it } = hit.leaf, n = it.parent;
+  const name = it.rest ? n.n : it.file[0];
+  const tip = $('#tip');
+  tip.innerHTML = `<b>${esc(name)}</b> · ${gb(it.v)}<div class="mono faint">${esc(dbPath(n))}</div>${dbTags(n)}`;
+  tip.style.display = 'block';
+  tip.style.left = Math.max(0, Math.min(e.clientX + 16, innerWidth - tip.offsetWidth - 8)) + 'px';
+  tip.style.top = Math.max(0, Math.min(e.clientY + 16, innerHeight - tip.offsetHeight - 8)) + 'px';
+});
+dbMap.addEventListener('mouseleave', dbHideTip);
+dbMap.addEventListener('click', e => {
+  const n = dbHit(e)?.chain[1]?.node;
+  if (n) zoomDropbox(n);
+});
+dbMap.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  const hit = dbHit(e);
+  if (!hit) return hideCtx();
+  dbHideTip();
+  const { it } = hit.leaf, n = it.parent;
+  const file = !it.rest;
+  const path = file ? n.p.replace(/\/$/, '') + '/' + it.file[0] : dbPath(n);
+  const menu = $('#ctx');
+  menu._fns = [() => openDropbox(path, file)];
+  menu.innerHTML = '<button data-fn="0">Open in Dropbox</button>';
+  menu.style.display = 'block';
+  menu.style.left = Math.max(6, Math.min(e.clientX, innerWidth - menu.offsetWidth - 6)) + 'px';
+  menu.style.top = Math.max(6, Math.min(e.clientY, innerHeight - menu.offsetHeight - 6)) + 'px';
+});
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && dropboxVisible() && dbRoot?.parent && !$('#dlg').open) zoomDropbox(dbRoot.parent);
+});
+addEventListener('resize', () => { if (dropboxVisible() && dbRoot) drawDropboxMap(); });
+
+
 /* ---------- boot ---------- */
 $$('img[data-pose]').forEach(i => { if (ART[i.dataset.pose]) i.src = ART[i.dataset.pose]; else i.style.display = 'none'; });
 renderers.overview(); renderers.overview.done = true;
 if (location.hash && document.getElementById('s-' + location.hash.slice(1))) show(location.hash.slice(1));
 (async () => {
   if (!TOKEN || location.protocol === 'file:') return;
-  try { const r = await fetch('/api/ping', { method: 'POST', headers: { 'X-Token': TOKEN } }); if (r.ok) { LIVE = true; setTimeout(watchScan, 500); $('#livepill').innerHTML = '<span class="dot ok"></span><span>Buttons on</span>'; $$('.tw.off').forEach(x => x.classList.remove('off')); } } catch { }
+  try { const r = await fetch('/api/ping', { method: 'POST', headers: { 'X-Token': TOKEN } }); if (r.ok) { LIVE = true; $('.nav[data-sec="dropbox"]').hidden = false; if (location.hash === '#dropbox') show('dropbox'); else refreshDropbox(); setTimeout(watchScan, 500); $('#livepill').innerHTML = '<span class="dot ok"></span><span>Buttons on</span>'; $$('.tw.off').forEach(x => x.classList.remove('off')); } } catch { }
 })();
 </script>
 </body>

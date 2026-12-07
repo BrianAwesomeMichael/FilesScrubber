@@ -13,8 +13,7 @@ sealed class ReportWindow : Form, IMessageFilter
     readonly string token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     readonly string root, reports, dataDir, latest, placementFile;
     readonly Icon? appIcon;
-    readonly Action startScan;
-    readonly Func<bool> isScanning;
+    readonly ReportActions actions;
     readonly Action<string> openExternal, log;
     FormWindowState lastState;
     bool showingEmpty;
@@ -26,13 +25,12 @@ sealed class ReportWindow : Form, IMessageFilter
 
     sealed record Placement(int X, int Y, int Width, int Height, bool Maximized);
 
-    public ReportWindow(string root, string reports, Action startScan, Func<bool> isScanning,
+    public ReportWindow(string root, string reports, ReportActions actions,
         Action<string> openExternal, Action<string> log, bool startMinimized)
     {
         this.root = root;
         this.reports = reports;
-        this.startScan = startScan;
-        this.isScanning = isScanning;
+        this.actions = actions;
         this.openExternal = openExternal;
         this.log = log;
         dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dumpe");
@@ -62,7 +60,7 @@ sealed class ReportWindow : Form, IMessageFilter
         Application.AddMessageFilter(this);
         FormClosed += (_, _) => SavePlacement();
         Controls.Add(view);
-        waitForReport.Tick += (_, _) => { if (File.Exists(latest) && !isScanning()) LoadReport(); };
+        waitForReport.Tick += (_, _) => { if (File.Exists(latest) && !actions.IsScanning()) LoadReport(); };
         Shown += async (_, _) => await InitializeAsync();
     }
 
@@ -98,7 +96,7 @@ sealed class ReportWindow : Form, IMessageFilter
 #if !DEBUG
             web.Settings.AreDevToolsEnabled = false;
 #endif
-            new Api(root, reports, token).Register(web);
+            new Api(reports, token, actions).Register(web);
             using var script = new StreamReader(typeof(ReportWindow).Assembly.GetManifestResourceStream("DesktopSidebar.js")!);
             await web.AddScriptToExecuteOnDocumentCreatedAsync(await script.ReadToEndAsync());
             if (IsDisposed) return;
@@ -121,7 +119,7 @@ sealed class ReportWindow : Form, IMessageFilter
                     Uri.TryCreate(args.Source, UriKind.Absolute, out var source) && Api.IsReportOrigin(source))
                     MarkInput();
                 if (showingEmpty && args.Source == "about:blank" &&
-                    args.WebMessageAsJson == JsonSerializer.Serialize(token)) startScan();
+                    args.WebMessageAsJson == JsonSerializer.Serialize(token)) actions.StartAllDrives();
             };
 
             if (File.Exists(latest)) LoadReport();

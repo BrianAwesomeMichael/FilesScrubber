@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.VisualBasic.FileIO;
 
-sealed class ReportActions(string root, string reports)
+sealed class ReportActions(string root, string reports, DropboxScan dropbox)
 {
     const StringComparison IgnoreCase = StringComparison.OrdinalIgnoreCase;
     const double GiB = 1024 * 1024 * 1024;
@@ -24,6 +24,8 @@ sealed class ReportActions(string root, string reports)
             if (action == "status") return new { ok = true, scanning = IsScanning(), generated = Generated() };
 
             var args = body.Length == 0 ? default : JsonSerializer.Deserialize<JsonElement>(body);
+            if (action.StartsWith("dropbox/", StringComparison.Ordinal))
+                return dropbox.Invoke(action[8..], args);
             // Match the old listener's ordering across requests, even if the report window is reopened.
             lock (actionGate)
             {

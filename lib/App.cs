@@ -58,8 +58,9 @@ static class App
 
         bool minimized = RestoreAfterUpdate(args);
         var reports = ResolveReports();
-        var actions = new ReportActions(Root, reports);
-        using var window = new ReportWindow(Root, reports, actions.StartAllDrives, actions.IsScanning, OpenExternal, Log, minimized);
+        using var dropbox = new DropboxScan(DataDir, OpenExternal, () => activate.Set());
+        var actions = new ReportActions(Root, reports, dropbox);
+        using var window = new ReportWindow(Root, reports, actions, OpenExternal, Log, minimized);
         using var activationTimer = new System.Windows.Forms.Timer { Interval = 150 };
         activationTimer.Tick += (_, _) => { if (activate.WaitOne(0)) window.BringForward(); };
         activationTimer.Start();

@@ -1,9 +1,8 @@
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 
-sealed class Api(string root, string reports, string token)
+sealed class Api(string reports, string token, ReportActions actions)
 {
-    readonly ReportActions actions = new(root, reports);
     public const string Host = "dumpe.report";
     public const string Origin = "https://" + Host;
 

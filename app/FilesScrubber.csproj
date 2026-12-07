@@ -36,6 +36,7 @@
     <Compile Include="..\lib\ReportWindow.cs" Link="ReportWindow.cs" />
     <Compile Include="..\lib\Api.cs" Link="Api.cs" />
     <Compile Include="..\lib\ReportActions.cs" Link="ReportActions.cs" />
+    <Compile Include="..\lib\DropboxScan.cs" Link="DropboxScan.cs" />
     <EmbeddedResource Include="..\lib\DesktopSidebar.js" LogicalName="DesktopSidebar.js" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50" />
   </ItemGroup>
