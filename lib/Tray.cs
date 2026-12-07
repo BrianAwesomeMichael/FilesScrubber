@@ -57,11 +57,11 @@ static class App
             return;
         }
 
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);   // before any window, the hidden one below included
+
         var activationWindow = new NativeWindow();
         activationWindow.CreateHandle(new CreateParams { Caption = ActivationWindow });
-
-        Application.EnableVisualStyles();
-        Application.SetCompatibleTextRenderingDefault(false);
         Root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
         Reports = ResolveReports();
         string dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FilesScrubber");
