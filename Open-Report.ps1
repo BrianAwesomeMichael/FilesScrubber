@@ -64,6 +64,55 @@ function Measure-Quick([string]$p) {
     $s = 0L; Get-ChildItem -LiteralPath $p -Recurse -Force -File -ErrorAction SilentlyContinue | ForEach-Object { $s += $_.Length }; $s
 }
 
+# ---------- Explorer in front ----------
+# This server runs in the background, so Windows opens its Explorer windows behind the browser.
+# Find the window Explorer opened and bring it to the front.
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class DumpeFront {
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr pid);
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    public static bool Front(IntPtr h) {
+        if (IsIconic(h)) ShowWindow(h, 9);
+        uint me = GetCurrentThreadId(), fg = GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero);
+        bool attached = fg != 0 && fg != me && AttachThreadInput(me, fg, true);
+        BringWindowToTop(h); SetForegroundWindow(h);
+        if (attached) AttachThreadInput(me, fg, false);
+        if (GetForegroundWindow() == h) return true;
+        keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);   // a tap of Alt lifts the foreground lock
+        return SetForegroundWindow(h);
+    }
+}
+'@
+$Shell = New-Object -ComObject Shell.Application
+
+function Get-ExplorerWindows {
+    foreach ($w in @($Shell.Windows())) {
+        try { $p = $w.Document.Folder.Self.Path; if ($p) { [pscustomobject]@{ hwnd = [int64]$w.HWND; path = $p.TrimEnd('\') } } } catch {}
+    }
+}
+
+function Show-InExplorer([string]$arguments, [string]$folder) {
+    $folder = $folder.TrimEnd('\')
+    $before = @(Get-ExplorerWindows | ForEach-Object { "$($_.hwnd)|$($_.path)" })
+    Start-Process explorer.exe -ArgumentList $arguments
+    $stop = (Get-Date).AddSeconds(3)
+    do {
+        Start-Sleep -Milliseconds 150
+        $hits = @(Get-ExplorerWindows | Where-Object { $_.path -eq $folder })
+        $win = $hits | Where-Object { $before -notcontains "$($_.hwnd)|$($_.path)" } | Select-Object -First 1
+    } while (-not $win -and (Get-Date) -lt $stop)
+    if (-not $win) { $win = $hits | Select-Object -First 1 }   # Explorer reused a window it already had open
+    if ($win) { [void][DumpeFront]::Front([IntPtr]$win.hwnd) }
+}
+
 # ---------- actions ----------
 function Invoke-Action([string]$name, $b) {
     switch ($name) {
@@ -83,12 +132,12 @@ function Invoke-Action([string]$name, $b) {
             return @{ ok = $true }
         }
         'open' {
-            if (Test-Path -LiteralPath $b.path) { Start-Process explorer.exe -ArgumentList "/select,`"$($b.path)`"" ; return @{ ok = $true } }
+            if (Test-Path -LiteralPath $b.path) { Show-InExplorer "/select,`"$($b.path)`"" ([IO.Path]::GetDirectoryName(([string]$b.path).TrimEnd('\'))); return @{ ok = $true } }
             return @{ ok = $false; error = 'It is not there anymore.' }
         }
         'browse' {
             # open the folder itself (its contents), not its parent with it selected
-            if (Test-Path -LiteralPath $b.path -PathType Container) { Start-Process explorer.exe -ArgumentList "`"$($b.path)`""; return @{ ok = $true } }
+            if (Test-Path -LiteralPath $b.path -PathType Container) { Show-InExplorer "`"$($b.path)`"" $b.path; return @{ ok = $true } }
             return @{ ok = $false; error = 'That folder is not there anymore.' }
         }
         { $_ -in 'recycle', 'delete', 'move' } {
