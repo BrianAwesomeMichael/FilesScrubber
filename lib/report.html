@@ -556,8 +556,7 @@ function setHero(state) {
 }
 renderers.overview = function () {
   const tot = DRIVES.reduce((a, d) => a + d.size, 0), free = DRIVES.reduce((a, d) => a + d.free, 0);
-  const gen = new Date(DATA.generated);
-  $('#ov-sub').innerHTML = `${DRIVES.length} drives · ${gb(free)} free of ${gb(tot)}` + (DRIVES.some(d => !d.notScanned) ? ` · scanned ${gen.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : '');
+  $('#ov-sub').innerHTML = `${DRIVES.length} drives · ${gb(free)} free of ${gb(tot)}`;  // the scan time is in the sidebar
   setHero();
   // the three biggest files, as tombstones (biggest in the middle)
   const top3 = DRIVES.flatMap(d => d.big || []).sort((a, b) => b.s - a.s).slice(0, 3);

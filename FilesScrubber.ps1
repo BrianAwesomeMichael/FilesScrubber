@@ -174,14 +174,14 @@ function Get-TempAndCaches {
         @('Windows', 'Delivery Optimization cache', "$W\ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache", 'Update pieces shared with other PCs. Clear with Disk Cleanup.', 'tool:cleanmgr'),
         @('Windows', 'Old Windows install (Windows.old)', "$env:SystemDrive\Windows.old", 'Your previous Windows version, kept for rollback. Remove with Disk Cleanup > Clean up system files.', 'tool:cleanmgr'),
         @('Windows', 'Upgrade leftovers ($WINDOWS.~BT)', "$env:SystemDrive\`$WINDOWS.~BT", 'Leftovers from a Windows upgrade. Remove with Disk Cleanup.', 'tool:cleanmgr'),
-        @('Windows', 'Component store (WinSxS)', "$W\WinSxS", 'Windows components. Shown bigger than it is (hard links). Never delete by hand - run the component cleanup.', 'tool:dism'),
+        @('Windows', 'Component store (WinSxS)', "$W\WinSxS", 'Windows components. Shown bigger than it is (hard links). Never delete by hand. Run the component cleanup.', 'tool:dism'),
         @('Windows', 'Installer cache', "$W\Installer", 'Needed to repair or uninstall programs. Do not delete by hand.', 'info'),
         @('Windows', 'Driver store', "$W\System32\DriverStore\FileRepository", 'Every driver version ever installed (GPU drivers pile up). Disk Cleanup can remove old ones.', 'tool:cleanmgr'),
         @('Crash', 'App crash dumps', "$L\CrashDumps", 'Memory dumps from crashed apps. Safe to delete.', 'clean'),
         @('Crash', 'Windows error reports', "$PD\Microsoft\Windows\WER", 'Error reports waiting to be sent. Safe to delete.', 'clean'),
         @('Crash', 'System crash dumps', "$W\Minidump", 'Blue-screen dumps. Safe to delete.', 'clean'),
         @('Crash', 'Kernel reports', "$W\LiveKernelReports", 'Driver hang dumps, can be gigabytes. Safe to delete.', 'clean'),
-        @('Crash', 'Full memory dump', "$W\MEMORY.DMP", 'Full crash dump - often as large as your RAM. Safe to delete.', 'delete'),
+        @('Crash', 'Full memory dump', "$W\MEMORY.DMP", 'Full crash dump, often as large as your RAM. Safe to delete.', 'delete'),
         @('Windows', 'Thumbnail & icon cache', "$L\Microsoft\Windows\Explorer", 'Rebuilt automatically. Clear with Disk Cleanup.', 'tool:cleanmgr'),
         @('Review', 'Downloads', "$U\Downloads", 'Everything you ever downloaded. Installers and zips are usually not needed after use.', 'review'),
         @('Adobe', 'Adobe media cache', "$A\Adobe\Common\Media Cache Files", 'Premiere/AE/Audition conformed audio and previews. Safe to delete; rebuilt as needed.', 'clean'),
@@ -201,8 +201,8 @@ function Get-TempAndCaches {
         @('Dev', 'Yarn cache', "$L\Yarn\Cache", 'Yarn package downloads.', 'clean'),
         @('Dev', 'NuGet packages', "$U\.nuget\packages", '.NET packages. Re-downloaded when needed.', 'clean'),
         @('Dev', 'Gradle caches', "$U\.gradle\caches", 'Java/Android build cache.', 'clean'),
-        @('Dev', 'Hugging Face models', "$U\.cache\huggingface", 'Downloaded AI models - often huge.', 'review'),
-        @('Dev', 'Ollama models', "$U\.ollama\models", 'Local AI models - often huge.', 'review'),
+        @('Dev', 'Hugging Face models', "$U\.cache\huggingface", 'Downloaded AI models. Often huge.', 'review'),
+        @('Dev', 'Ollama models', "$U\.ollama\models", 'Local AI models. Often huge.', 'review'),
         @('Dev', 'Docker data', "$L\Docker", 'Docker images/containers in a virtual disk. Use "docker system prune" then compact the disk.', 'info'),
         @('Dev', 'VS Code cached extensions', "$A\Code\CachedExtensionVSIXs", 'Old extension downloads. Safe to delete.', 'clean'),
         @('Dev', 'VS Code cache', "$A\Code\Cache", 'Editor cache. Safe to clean.', 'clean'),
@@ -212,8 +212,8 @@ function Get-TempAndCaches {
         @('Apps', 'Slack cache', "$A\Slack\Cache", 'Chat media cache.', 'clean'),
         @('Apps', 'Teams cache', "$L\Packages\MSTeams_8wekyb3d8bbwe\LocalCache", 'Teams cache.', 'review'),
         @('Apps', 'Spotify cache', "$L\Spotify\Storage", 'Offline/streaming music cache.', 'clean'),
-        @('Apps', 'iPhone/iPad backups', "$A\Apple Computer\MobileSync\Backup", 'Full phone backups - each can be tens of GB.', 'review'),
-        @('Apps', 'iPhone backups (Store iTunes)', "$U\Apple\MobileSync\Backup", 'Full phone backups - each can be tens of GB.', 'review')
+        @('Apps', 'iPhone/iPad backups', "$A\Apple Computer\MobileSync\Backup", 'Full phone backups. Each can be tens of GB.', 'review'),
+        @('Apps', 'iPhone backups (Store iTunes)', "$U\Apple\MobileSync\Backup", 'Full phone backups. Each can be tens of GB.', 'review')
     )
     $globs = @(
         @('Browser', 'Chrome cache', "$L\Google\Chrome\User Data\*\Cache"),
@@ -231,7 +231,7 @@ function Get-TempAndCaches {
     foreach ($g in $globs) {
         $hits = @(Resolve-Path -Path $g[2] -ErrorAction SilentlyContinue)
         foreach ($h in $hits) {
-            $why = switch -Wildcard ($g[1]) { '*cache*' { 'Browser/app cache. Safe to clean (you stay logged in).' } 'WSL*' { 'Linux (WSL) virtual disk - grows but never shrinks on its own. Compact it with "wsl --manage <distro> --set-sparse true" or diskpart.' } default { 'Cache. Safe to clean.' } }
+            $why = switch -Wildcard ($g[1]) { '*cache*' { 'Browser/app cache. Safe to clean (you stay logged in).' } 'WSL*' { 'Linux (WSL) virtual disk. Grows but never shrinks on its own. Compact it with "wsl --manage <distro> --set-sparse true" or diskpart.' } default { 'Cache. Safe to clean.' } }
             $act = if ($g[1] -like 'WSL*') { 'info' } else { 'clean' }
             $defs += , @($g[0], $g[1], $h.ProviderPath, $why, $act)
         }

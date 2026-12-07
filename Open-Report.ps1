@@ -28,13 +28,13 @@ function Get-Blocked([string]$p) {
         $env:USERPROFILE, $env:APPDATA, $env:LOCALAPPDATA, "$env:USERPROFILE\AppData", "$env:USERPROFILE\Documents", "$env:USERPROFILE\Desktop",
         "$env:USERPROFILE\Pictures", "$env:USERPROFILE\Videos", "$env:USERPROFILE\Music", "$env:USERPROFILE\Downloads", "$env:windir\WinSxS", "$env:windir\Installer") |
         Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') }
-    if ($no -contains $full) { return "That's a core Windows/user folder - pick something inside it instead." }
+    if ($no -contains $full) { return "That's a core Windows or user folder. Pick something inside it instead." }
     if ($full -like "$env:windir\*") {
         $ok = "$env:windir\Temp", "$env:windir\SoftwareDistribution\Download", "$env:windir\Minidump", "$env:windir\LiveKernelReports", "$env:windir\MEMORY.DMP", "$env:windir\Prefetch"
-        if (-not ($ok | Where-Object { $full -eq $_ -or $full -like "$_\*" })) { return 'Windows system folder - use Disk Cleanup instead.' }
+        if (-not ($ok | Where-Object { $full -eq $_ -or $full -like "$_\*" })) { return 'Windows system folder. Use Disk Cleanup instead.' }
     }
     if ($full -match '\\(System Volume Information|\$Recycle\.Bin)(\\|$)') { return 'Protected system area.' }
-    if ($full -match '^[A-Za-z]:\\(pagefile|hiberfil|swapfile)\.sys$') { return 'System file - change it in Windows settings.' }
+    if ($full -match '^[A-Za-z]:\\(pagefile|hiberfil|swapfile)\.sys$') { return 'System file. Change it in Windows settings.' }
     if ($full -like "$Root*") { return 'That''s Dumpé itself.' }
     $null
 }
@@ -74,7 +74,7 @@ function Invoke-Action([string]$name, $b) {
             return @{ ok = $true; scanning = (Test-Scanning); generated = $gen }
         }
         'scan' {
-            if (Test-Scanning) { return @{ ok = $false; error = 'A scan is already running - wait for it to finish.' } }
+            if (Test-Scanning) { return @{ ok = $false; error = 'A scan is already running. Wait for it to finish.' } }
             $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$Root\FilesScrubber.ps1`"")
             $d = [string]$b.drive
             if ($d -match '^[A-Za-z]:?$') { $a += @('-Drives', $d.Substring(0, 1)) }

@@ -23,7 +23,7 @@ else {
     if ((Split-Path $target -Leaf) -ne $leaf) { Rename-Item -LiteralPath (Join-Path (Split-Path $target) $leaf) -NewName (Split-Path $target -Leaf) }
 }
 $code = $LASTEXITCODE
-if ($code -ge 8) { Note "Some files could not be moved (robocopy code $code) - they were probably in use. Nothing was lost: what's left is still at the old place." 'Yellow' }
+if ($code -ge 8) { Note "Some files could not be moved (robocopy code $code). They were probably in use. Nothing was lost: what's left is still at the old place." 'Yellow' }
 else { Note 'Move finished.' 'Green' }
 
 if ($isDir -and $LeaveLink) {

@@ -116,7 +116,7 @@ static class App
         miVersion.ToolTipText = "Click to check for updates now";
         menu.Items.Add(miVersion);
         menu.Items.Add(new ToolStripMenuItem("Exit", null, delegate { Quit(); }));
-        menu.Opening += delegate { miVersion.Text = "Version " + Version + (update != null ? " - " + update.Status.TrimEnd('.') : ""); };
+        menu.Opening += delegate { miVersion.Text = "Version " + Version + (update != null ? ": " + update.Status.TrimEnd('.') : ""); };
         tray.ContextMenuStrip = menu;
         tray.DoubleClick += delegate { OpenReport(); };
         tray.MouseClick += delegate (object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenReport(); };
@@ -333,7 +333,7 @@ static class App
             if (worst != null)
             {
                 double free = double.Parse(worst[1]), chg = double.Parse(worst[3]);
-                tip = "Dumpé - " + worst[0] + " " + Gb(free) + " free";
+                tip = "Dumpé: " + worst[0] + " " + Gb(free) + " free";
                 if (Math.Abs(chg) >= 1073741824 / 10.0) tip += (chg < 0 ? ", lost " : ", gained ") + Gb(Math.Abs(chg));
                 if (gen > lastNotified && !scanning)
                 {
@@ -350,7 +350,7 @@ static class App
                 }
             }
         }
-        if (scanning) tip = "Dumpé - digging...";
+        if (scanning) tip = "Dumpé: digging...";
         tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
         wasScanning = scanning;
 
@@ -380,7 +380,7 @@ static class App
             ui.Post(delegate
             {
                 nextRun = next;
-                if (next == "") { miNext.Text = "Nightly scan is OFF - click to set up"; miNext.Enabled = true; }
+                if (next == "") { miNext.Text = "Nightly scan is off. Click to set it up"; miNext.Enabled = true; }
                 else
                 {
                     DateTime d; string nice = next;

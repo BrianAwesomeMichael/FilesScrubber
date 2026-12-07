@@ -1,4 +1,4 @@
-<#
+﻿<#
 Builds the Dumpé (FilesScrubber) installer: <build folder>\installer\FilesScrubber-Setup-<version>.exe (per user, no admin).
 
   .\packaging\build-installer.ps1                  # build the tray app, gather the files, make the installer
