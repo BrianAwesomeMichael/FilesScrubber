@@ -544,4 +544,9 @@ Set-Content -LiteralPath (Join-Path $OutDir 'status.txt') -Value $st -Encoding U
 Remove-Item -LiteralPath $LockFile -Force -ErrorAction SilentlyContinue
 Log ("Done in {0:N0} min. Report: {1}" -f ($finished - $started).TotalMinutes, $reportFile)
 # the report server runs in its own window (the installed copy has no .bat files)
-if ($Open) { Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $Root 'Open-Report.ps1')`"") }
+if ($Open) {
+    $app = Join-Path $Root 'FilesScrubber.exe'
+    if (-not (Test-Path -LiteralPath $app)) { $app = Join-Path $env:LOCALAPPDATA 'Programs\FilesScrubber\FilesScrubber.exe' }
+    if (Test-Path -LiteralPath $app) { Start-Process -FilePath $app -ArgumentList '/open' }
+    else { Write-Warning 'Install Dumpé to open the report.' }
+}

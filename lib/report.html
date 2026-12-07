@@ -399,7 +399,7 @@ const MINF = DATA.config.minFolderMB * 1048576;
 DRIVES.forEach(d => { const walk = n => { if (n.s < MINF && n.depth > 0) return; const big = (n.k || []).filter(k => k.s >= MINF); if (n.depth > 0) allFolders.push({ p: n.p, s: n.s, f: n.f, m: n.m, depth: n.depth, drive: d.letter, total: d.size, leaf: !big.length, node: n }); big.forEach(walk); }; d.tree && walk(d.tree); });
 
 /* ---------- api ---------- */
-const OFFLINE = 'Buttons only work when you open the report from Dumpé’s tray icon.';
+const OFFLINE = 'Buttons only work inside Dumpé.';
 async function api(path, body) {
   if (!LIVE) { if (!$('#dlg').open) toast(OFFLINE, 'bad'); throw new Error('offline'); }
   const r = await fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': TOKEN }, body: JSON.stringify(body || {}) });
@@ -832,7 +832,7 @@ function showCtx(h, cx, cy) {
   html += item('⤴', 'Zoom out one level', () => { mapRoot = mapRoot.parent; mapSel = null; drawMap(); }, { off: !mapRoot.parent, k: 'Esc' });
   html += item('⌂', `Back to top of ${mapDrive}`, () => { mapRoot = null; mapSel = null; drawMap(); }, { off: !mapRoot.parent });
   html += item('↗', `What grew on ${mapDrive}`, () => show('growth'));
-  if (!LIVE) html += `<div class="faint" style="font-size:11.5px;padding:6px 10px">Open the report from the tray icon to use Open, Move and Delete.</div>`;
+  if (!LIVE) html += `<div class="faint" style="font-size:11.5px;padding:6px 10px">Open this in Dumpé to use Open, Move and Delete.</div>`;
   m.innerHTML = html;
   m._fns = fns;
   m.style.display = 'block';

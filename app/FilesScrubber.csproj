@@ -35,6 +35,7 @@
     <Compile Include="..\lib\Tray.cs" Link="Tray.cs" />
     <Compile Include="..\lib\ReportWindow.cs" Link="ReportWindow.cs" />
     <Compile Include="..\lib\Api.cs" Link="Api.cs" />
+    <Compile Include="..\lib\ReportActions.cs" Link="ReportActions.cs" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50" />
   </ItemGroup>
 

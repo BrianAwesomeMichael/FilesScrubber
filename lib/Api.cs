@@ -1,9 +1,9 @@
-using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 
-sealed class Api(string reports, string token)
+sealed class Api(string root, string reports, string token)
 {
+    readonly ReportActions actions = new(root, reports);
     public const string Host = "dumpe.report";
     public const string Origin = "https://" + Host;
 
@@ -13,25 +13,28 @@ sealed class Api(string reports, string token)
         // Serve the report here as well so existing reports can keep their same-origin /api URLs.
         webView.AddWebResourceRequestedFilter(Origin + "/*",
             CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
-        webView.WebResourceRequested += (_, args) =>
+        webView.WebResourceRequested += async (_, args) =>
         {
             var request = args.Request;
             if (!Uri.TryCreate(request.Uri, UriKind.Absolute, out var uri) || !IsReportOrigin(uri)) return;
+            var environment = webView.Environment;
             if (uri.AbsolutePath == "/latest.html")
             {
-                args.Response = ReportResponse(webView.Environment);
+                args.Response = ReportResponse(environment);
                 return;
             }
             if (!uri.AbsolutePath.StartsWith("/api/", StringComparison.Ordinal))
             {
-                args.Response = webView.Environment.CreateWebResourceResponse(null, 404, "Not Found", "");
+                args.Response = environment.CreateWebResourceResponse(null, 404, "Not Found", "");
                 return;
             }
 
+            using var deferral = args.GetDeferral();
             int status;
             string reason;
             object result;
-            if (!request.Headers.Contains("X-Token") || request.Headers.GetHeader("X-Token") != token)
+            if (!request.Headers.Contains("X-Token") || request.Headers.GetHeader("X-Token") != token ||
+                (request.Headers.Contains("Origin") && request.Headers.GetHeader("Origin") != Origin))
             {
                 (status, reason) = (403, "Forbidden");
                 result = new { ok = false, error = "Forbidden" };
@@ -44,15 +47,24 @@ sealed class Api(string reports, string token)
             else
             {
                 (status, reason) = (200, "OK");
-                result = uri.AbsolutePath switch
+                try
                 {
-                    "/api/ping" => new { ok = true },
-                    "/api/status" => new { ok = true, scanning = IsScanning(), generated = Generated() },
-                    _ => new { ok = false, error = "Not in this version yet." }
-                };
+                    // WebView2 request and response objects belong to the UI thread.
+                    string body = "";
+                    if (request.Content is { } content)
+                    {
+                        using var reader = new StreamReader(content);
+                        body = reader.ReadToEnd();
+                    }
+                    result = await Task.Run(() => actions.Invoke(uri.AbsolutePath[5..], body));
+                }
+                catch (Exception ex)
+                {
+                    result = new { ok = false, error = ex.Message };
+                }
             }
 
-            args.Response = webView.Environment.CreateWebResourceResponse(
+            args.Response = environment.CreateWebResourceResponse(
                 new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(result)), status, reason,
                 "Content-Type: application/json\r\nCache-Control: no-store");
         };
@@ -74,31 +86,5 @@ sealed class Api(string reports, string token)
             return environment.CreateWebResourceResponse(message, 404, "Not Found",
                 "Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store");
         }
-    }
-
-    bool IsScanning()
-    {
-        try
-        {
-            if (!int.TryParse(File.ReadAllText(Path.Combine(reports, "scan.lock")).Trim(), out int pid) || pid <= 0)
-                return false;
-            using var process = Process.GetProcessById(pid);
-            return process.ProcessName.StartsWith("powershell", StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
-        {
-            return false;
-        }
-    }
-
-    string Generated()
-    {
-        try
-        {
-            foreach (string line in File.ReadLines(Path.Combine(reports, "status.txt")))
-                if (line.StartsWith("generated=", StringComparison.OrdinalIgnoreCase)) return line[10..];
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        return "";
     }
 }

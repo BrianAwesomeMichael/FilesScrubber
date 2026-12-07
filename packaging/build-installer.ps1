@@ -39,7 +39,7 @@ $stage = Join-Path $BuildDir 'package'
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item $exe $stage
-foreach ($f in 'FilesScrubber.ps1', 'Open-Report.ps1', 'Install-NightlyTask.ps1', 'config.json', 'README.md') {
+foreach ($f in 'FilesScrubber.ps1', 'Install-NightlyTask.ps1', 'config.json', 'README.md') {
     Copy-Item (Join-Path $root $f) $stage
 }
 $lib = New-Item -ItemType Directory -Force (Join-Path $stage 'lib')

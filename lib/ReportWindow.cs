@@ -71,7 +71,7 @@ sealed class ReportWindow : Form
 #if !DEBUG
             web.Settings.AreDevToolsEnabled = false;
 #endif
-            new Api(reports, token).Register(web);
+            new Api(root, reports, token).Register(web);
             web.NavigationStarting += (_, args) =>
             {
                 if (showingEmpty && args.Uri == "about:blank") return;
