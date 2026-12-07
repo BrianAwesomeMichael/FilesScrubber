@@ -100,14 +100,17 @@ function Get-ExplorerWindows {
 }
 
 function Show-InExplorer([string]$arguments, [string]$folder) {
-    $folder = $folder.TrimEnd('\')
+    $folder = ([string]$folder).TrimEnd('\')
     $before = @(Get-ExplorerWindows | ForEach-Object { "$($_.hwnd)|$($_.path)" })
     Start-Process explorer.exe -ArgumentList $arguments
     $stop = (Get-Date).AddSeconds(3)
     do {
         Start-Sleep -Milliseconds 150
-        $hits = @(Get-ExplorerWindows | Where-Object { $_.path -eq $folder })
-        $win = $hits | Where-Object { $before -notcontains "$($_.hwnd)|$($_.path)" } | Select-Object -First 1
+        $now = @(Get-ExplorerWindows)
+        $hits = @($now | Where-Object { $_.path -eq $folder })
+        # a window (or tab) that wasn't there before: the one Explorer just opened, even if it landed somewhere else
+        $new = @($now | Where-Object { $before -notcontains "$($_.hwnd)|$($_.path)" })
+        $win = @($new | Where-Object { $_.path -eq $folder }) + $new | Select-Object -First 1
     } while (-not $win -and (Get-Date) -lt $stop)
     if (-not $win) { $win = $hits | Select-Object -First 1 }   # Explorer reused a window it already had open
     if ($win) { [void][DumpeFront]::Front([IntPtr]$win.hwnd) }
@@ -132,12 +135,14 @@ function Invoke-Action([string]$name, $b) {
             return @{ ok = $true }
         }
         'open' {
-            if (Test-Path -LiteralPath $b.path) { Show-InExplorer "/select,`"$($b.path)`"" ([IO.Path]::GetDirectoryName(([string]$b.path).TrimEnd('\'))); return @{ ok = $true } }
+            $p = ([string]$b.path).Replace('/', '\')
+            if (Test-Path -LiteralPath $p) { Show-InExplorer "/select,`"$p`"" ([IO.Path]::GetDirectoryName($p.TrimEnd('\'))); return @{ ok = $true } }
             return @{ ok = $false; error = 'It is not there anymore.' }
         }
         'browse' {
             # open the folder itself (its contents), not its parent with it selected
-            if (Test-Path -LiteralPath $b.path -PathType Container) { Show-InExplorer "`"$($b.path)`"" $b.path; return @{ ok = $true } }
+            $p = ([string]$b.path).Replace('/', '\')
+            if (Test-Path -LiteralPath $p -PathType Container) { Show-InExplorer "`"$p`"" $p; return @{ ok = $true } }
             return @{ ok = $false; error = 'That folder is not there anymore.' }
         }
         { $_ -in 'recycle', 'delete', 'move' } {
