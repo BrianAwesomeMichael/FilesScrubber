@@ -1,0 +1,16 @@
+{
+  "drives": "auto",
+  "stopHour": 5,
+  "maxHours": 5,
+  "minFolderMB": 100,
+  "mapFileMB": 10,
+  "bigFilesToList": 1000,
+  "recentDays": 7,
+  "unusedProgramDays": 180,
+  "oldFileYears": 2,
+  "keepReports": 30,
+  "moveTarget": "",
+  "excludePaths": [],
+  "reportFolder": "",
+  "port": 8765
+}

@@ -1,0 +1,5 @@
+# scan results: they list your own files and folders
+Reports/
+# built by Install-App.ps1
+FilesScrubber.exe
+*.pdb

@@ -1,0 +1,35 @@
+# FilesScrubber
+
+Finds out where your disk space went, every night, while you sleep.
+
+## Use it
+
+| Double-click | What it does |
+|---|---|
+| **Install-App.bat** | Installs the tray app: Start Menu entry, tray icon by the clock, starts with Windows, and a notification when each nightly report is ready. |
+| **Install-Nightly-Scan.bat** | One-time setup. Scans every night at midnight, wakes the PC, stops by 5 AM. |
+| **Open-Report.bat** | Opens the latest report with working buttons. Keep its window open while you use the report. |
+| **Run-Scan-Now.bat** | Scans right now instead of waiting for midnight. |
+
+## In the report
+
+- **Overview:** free space per drive, how much each drive lost since last night, quick wins.
+- **Space map:** a WinDirStat-style block map. Click a drive's box on the Overview to open its map. Click a block to see what it is, double-click to zoom in, **Esc** to go back up. **Right-click** a block to open its folder in Explorer, move, recycle or delete the file or its folder, jump to any folder above it, or list its big sub-folders and files. Removed items turn dark on the map.
+- **What grew:** folders that got bigger since the last scan, past week and past month. This tells you *when* and *where* space went.
+- **Biggest folders / files:** sortable, filterable lists. *What it is* explains each item and how safe it is to remove. The files view also shows what was added this week and big files you haven't touched in years.
+- **Temp & caches:** Windows, browser, Adobe, GPU, dev and Dropbox caches, crash dumps and Recycle Bins. **Clean** deletes only files older than a day.
+- **Programs:** installed programs with their size and when you last ran them. Filter by "Not used lately".
+
+Buttons: **📂** shows the item in Explorer. **Move** moves it to another drive and can leave a link so programs still work. **Recycle** sends it to the Recycle Bin. **Delete** removes it permanently. **Uninstall** starts the program's uninstaller.
+Core Windows and user folders are blocked. Every action is written to `Reports\actions.log`.
+
+## Settings: `config.json`
+
+- `drives`: `"auto"` means all local drives, fullest first. Network drives are skipped. You can also give a list such as `["C:","D:"]`.
+- `stopHour` / `maxHours`: when to give up (5 AM, or after 5 hours).
+- `excludePaths`: folders to skip (for example a huge archive folder) so the scan finishes in time.
+- `minFolderMB`: the smallest folder the report tracks.
+- `unusedProgramDays`, `oldFileYears`, `recentDays`: what counts as "unused", "old" and "new".
+- `moveTarget`: default destination for **Move**.
+
+Reports, logs and history are saved in `Reports\`. The last 30 reports are kept.
