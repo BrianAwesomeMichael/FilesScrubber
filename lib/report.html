@@ -191,6 +191,15 @@ td.path{max-width:520px;word-break:break-all}
 .list .row:hover{background:var(--panel2);border-radius:10px}
 .list .sw{width:10px;height:10px;border-radius:3px;flex:none}
 .list .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.type-chips:not([hidden]){display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.type-chips button,.type-tag{border:1px solid var(--line2);border-radius:99px;background:var(--panel);color:var(--text);font-size:11px;padding:2px 8px;white-space:nowrap}
+.type-chips button{cursor:pointer}
+.type-chips button:hover,.type-chips button[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--lantern) 18%,var(--panel))}
+.type-tag{background:color-mix(in srgb,var(--type-color) 20%,var(--panel));border-color:color-mix(in srgb,var(--type-color) 40%,var(--line2));font-family:"Segoe UI",system-ui,sans-serif}
+.program-group{margin-bottom:10px}
+.program-group summary{cursor:pointer;font:700 17px/1.4 var(--serif)}
+.program-group summary small{font:inherit;font-size:13px;color:var(--muted);margin-left:8px}
+.program-group[open] summary{margin-bottom:10px}
 /* types */
 .hbar{display:grid;grid-template-columns:110px 1fr 90px;gap:10px;align-items:center;padding:5px 0}
 .hbar .track{height:12px;background:var(--bg2);border-radius:6px;overflow:hidden}
@@ -252,7 +261,7 @@ dialog label{display:flex;gap:8px;align-items:flex-start;margin-top:12px;color:v
         <div id="tm"><canvas id="tmc"></canvas><canvas id="tmo"></canvas><div id="tm-empty" class="empty" style="display:none"></div></div>
         <div class="mapside">
           <div class="card" id="map-sel"></div>
-          <div class="card"><div class="head" style="margin-bottom:6px"><h2 id="leg-title">Folders here</h2></div><div id="map-legend" class="list"></div></div>
+          <div class="card"><div class="head" style="margin-bottom:6px"><h2 id="leg-title">Folders here</h2></div><div id="map-types"></div><div id="map-legend" class="list"></div></div>
         </div>
       </div>
     </section>
@@ -269,6 +278,7 @@ dialog label{display:flex;gap:8px;align-items:flex-start;margin-top:12px;color:v
     <section class="section" id="s-folders">
       <div class="top"><div><h1>Biggest folders</h1><div class="sub" id="f-sub"></div></div></div>
       <div class="tbar"><input class="input search" id="f-q" placeholder="Filter by path, e.g. AppData or .psd…"><select id="f-drive"></select><select id="f-depth"><option value="99">Any depth</option><option value="1">Top level</option><option value="2">2 levels</option><option value="3">3 levels</option><option value="4">4 levels</option></select><label class="muted"><input type="checkbox" id="f-leaf"> Deepest only (no parents)</label></div>
+      <div id="f-types"></div>
       <div id="f-table"></div>
     </section>
 
@@ -289,9 +299,10 @@ dialog label{display:flex;gap:8px;align-items:flex-start;margin-top:12px;color:v
 
     <!-- PROGRAMS -->
     <section class="section" id="s-programs">
-      <div class="top"><div><h1>Programs</h1><div class="sub" id="p-sub"></div></div>
+      <div class="top"><div><h1>Programs</h1><div class="sub" id="p-sub"></div><div class="sub" id="p-totals"></div></div>
         <div class="tools"><div class="seg" id="p-mode"><button data-v="all" class="on">All</button><button data-v="unused">Not used lately</button><button data-v="big">Over 1 GB</button></div><button class="btn" data-tool="apps">Windows Apps settings</button></div></div>
       <div class="tbar"><input class="input search" id="p-q" placeholder="Filter programs…"></div>
+      <div id="p-types"></div>
       <div id="p-table"></div>
     </section>
 
@@ -478,6 +489,7 @@ function table(el, cfg) {
     let rows = cfg.rows();
     const q = cfg.q ? $(cfg.q).value.trim().toLowerCase() : '';
     if (q) rows = rows.filter(r => cfg.text(r).toLowerCase().includes(q));
+    if (cfg.filter) rows = cfg.filter(rows);
     const col = cfg.cols.find(c => c.k === st.key);
     const val = col && col.v ? col.v : r => r[st.key];
     rows = rows.slice().sort((a, b) => { const x = val(a), y = val(b); return (typeof x === 'string' ? x.localeCompare(y) : (x || 0) - (y || 0)) * st.dir; });
@@ -513,6 +525,66 @@ $$('.nav').forEach(n => n.onclick = () => show(n.dataset.sec));
 $('#theme').onclick = () => { document.documentElement.classList.toggle('light'); localStorage.fsTheme = document.documentElement.classList.contains('light') ? 'light' : 'dark'; if ($('#s-map').classList.contains('on')) drawMap(); };
 if (localStorage.fsTheme === 'light' || (!localStorage.fsTheme && matchMedia('(prefers-color-scheme: light)').matches)) document.documentElement.classList.add('light');
 function seg(el, cb) { $$('button', el).forEach(b => b.onclick = () => { $$('button', el).forEach(x => x.classList.toggle('on', x === b)); cb(b.dataset.v); }); }
+/* ---------- program and folder types ---------- */
+const TYPE_RULES = [
+  { label: 'Games', color: '#72bd9d',
+    name: /^(Steam|Epic Games Launcher|GOG Galaxy|Ubisoft Connect|Uplay|EA (app|Desktop)|Origin|Battle\.net|Xbox( app)?|Riot (Client|Vanguard))\b|\b(World of Warcraft|Diablo|StarCraft|Overwatch|Hearthstone)\b/i,
+    publisher: /^(Valve|Epic Games|GOG|CD Projekt|Ubisoft|Electronic Arts|Blizzard Entertainment|Activision Blizzard|Riot Games|Xbox Game Studios)\b/i,
+    path: /(?:^|\\)(?:steamapps|Steam ?Library|Epic Games|GOG Games|GOG Galaxy\\Games|Ubisoft(?: Game Launcher)?\\games|EA Games|Origin Games|Battle\.net(?: Games)?|Blizzard(?: Entertainment| Games)?|World of Warcraft|Diablo [^\\]+|StarCraft(?: II)?|Overwatch|Hearthstone|XboxGames|Riot Games)(?:\\|$)|(?:^|\\)(?:Steam|Epic Games Launcher|GOG Galaxy|Ubisoft Game Launcher|Ubisoft Connect|EA Desktop|Origin|Riot Client)(?:\\|$)/i,
+    uninstall: /^"?steam:\/\/uninstall\//i },
+  { label: 'Creative', color: '#c694ce',
+    name: /\b(ZBrush|Maya|3ds Max|Blender|Houdini|Cinema 4D|Substance|Marmoset|Adobe|Photoshop|Illustrator|After Effects|Premiere Pro|DaVinci Resolve|Unity|Unreal Engine|Godot|Krita|Affinity|Audacity|REAPER|Ableton Live|FL Studio)\b/i,
+    publisher: /^(Autodesk|Adobe|Pixologic|Maxon|SideFX|Blackmagic Design|Unity Technologies|Blender Foundation|Foundry)\b/i,
+    path: /(?:^|\\)(?:Autodesk|Adobe|Blackmagic Design|Maxon(?: Cinema 4D)?|Pixologic|Blender Foundation|Side Effects Software|SideFX|ZBrush[^\\]*|Maya(?:\d{4})?|3ds Max(?: \d{4})?|Blender|Houdini(?: [\d.]+)?|Cinema 4D|Substance [^\\]+|Marmoset[^\\]*|DaVinci Resolve|Unity(?: Hub)?|Unreal Engine|UE_[\d.]+|Godot|Krita|Affinity|Audacity|REAPER)(?:\\|$)/i },
+  { label: 'Dev tools', color: '#82aee2',
+    name: /\b(Visual Studio|VS Code|SDK|Windows Software Development Kit|Python|Node\.js|Git(?:Hub Desktop)?|Docker|WSL|Windows Subsystem for Linux|JetBrains|Android Studio|PowerShell|CMake|MinGW|Rustup)\b/i,
+    publisher: /^(Python Software Foundation|JetBrains|Docker|GitHub)\b/i,
+    path: /(?:^|\\)(?:Microsoft Visual Studio|Microsoft VS Code|VS Code|Windows Kits|dotnet\\sdk|Python[\d.]*|nodejs|Git|GitHubDesktop|Docker|WSL|JetBrains|Android Studio|PowerShell|CMake|MinGW)(?:\\|$)/i },
+  { label: 'Office & web', color: '#dfb76d',
+    name: /\b(Office|Microsoft 365|Word|Excel|PowerPoint|Outlook|OneNote|LibreOffice|Chrome|Edge(?! WebView2)|Firefox|Brave|Opera|Vivaldi|Zoom|Slack|Teams|Dropbox|OneDrive|Google Drive)\b/i,
+    publisher: /^(Mozilla|Brave Software|Zoom|Slack|Dropbox)\b/i,
+    path: /(?:^|\\)(?:Microsoft Office(?: \d+)?|LibreOffice|Google\\(?:Chrome|DriveFS)|Microsoft\\(?:Edge|OneDrive|Teams)|Mozilla Firefox|BraveSoftware|Opera(?: Software)?|Vivaldi|Zoom|Slack|Dropbox|OneDrive|Google Drive)(?:\\|$)/i },
+  { label: 'Drivers & system', color: '#97abc5',
+    name: /\b(NVIDIA|AMD|Intel|Windows (?:Driver|Desktop Runtime|Update|Health)|WebView2)\b|\bMicrosoft Visual C\+\+(?=\s|$)|\b(?:Microsoft )?(?:ASP\.NET|\.NET|NET) (?:Core(?: Runtime)?|Runtime|Framework|Host|Desktop Runtime)\b/i,
+    publisher: /^(NVIDIA|AMD|Advanced Micro Devices|Intel|Realtek)\b/i,
+    path: /(?:^|\\)(?:NVIDIA(?: Corporation)?|AMD|Intel|Realtek|WindowsApps|Windows\\(?:WinSxS|System32|SysWOW64|servicing)|dotnet\\(?:shared|host)|Microsoft\\EdgeWebView)(?:\\|$)|^[a-z]:\\Windows\\?$/i },
+  { label: 'Other' }
+];
+const OTHER_TYPE = TYPE_RULES[TYPE_RULES.length - 1];
+function classifyType({ name = '', publisher = '', paths = [], uninstall = '' }) {
+  const normalizedPaths = paths.filter(Boolean).map(p => p.replace(/\//g, '\\'));
+  const types = TYPE_RULES.slice(0, -1);
+  return types.find(t => t.uninstall?.test((uninstall || '').trim()))
+    || types.find(t => t.name?.test(name))
+    || types.find(t => normalizedPaths.some(p => t.path?.test(p)))
+    || types.find(t => t.publisher?.test(publisher))
+    || OTHER_TYPE;
+}
+function folderType(path) { return classifyType({ paths: [path] }); }
+function programType(p) { return classifyType({ ...p, paths: [p.installLocation, p.dir] }); }
+function typeTag(type) {
+  return type === OTHER_TYPE ? '' : ' <span class="type-tag" style="--type-color:' + type.color + '">' + esc(type.label) + '</span>';
+}
+function typeChips(el, render) {
+  const labels = ['All', ...TYPE_RULES.map(t => t.label)];
+  let selected = 'All';
+  el.className = 'type-chips';
+  el.setAttribute('role', 'group');
+  el.setAttribute('aria-label', 'Filter by type');
+  el.innerHTML = labels.map(() => '<button type="button"></button>').join('');
+  const buttons = $$('button', el);
+  buttons.forEach((button, i) => button.onclick = () => { selected = labels[i]; render(); });
+  return rows => {
+    const counts = new Map();
+    rows.forEach(r => counts.set(r.type.label, (counts.get(r.type.label) || 0) + 1));
+    buttons.forEach((button, i) => {
+      const label = labels[i];
+      button.textContent = label + ' ' + num(i === 0 ? rows.length : counts.get(label) || 0);
+      button.setAttribute('aria-pressed', label === selected);
+    });
+    return selected;
+  };
+}
 function driveSeg(el, cb, cur) { el.innerHTML = DRIVES.map(d => `<button data-v="${d.letter}" class="${d.letter === cur ? 'on' : ''}">${d.letter}</button>`).join(''); seg(el, cb); }
 function driveOpts(sel) { sel.innerHTML = '<option value="">All drives</option>' + DRIVES.map(d => `<option>${d.letter}</option>`).join(''); }
 
@@ -610,6 +682,7 @@ renderers.overview = function () {
 
 /* ---------- MAP (WinDirStat-style file treemap) ---------- */
 let mapDrive = fullest ? fullest.letter : DRIVES[0]?.letter, mapRoot = null, mapColor = 'folder', mapTree = null, mapSel = null, mapHover = null, extColor = {};
+const mapTypeChips = typeChips($('#map-types'), drawLegend);
 const HUES = [30, 265, 120, 205, 48, 320, 8, 160, 225, 340, 85, 285];
 const clampL = l => Math.max(30, Math.min(68, l));
 function extOf(n) { const i = n.lastIndexOf('.'); return i > 0 && n.length - i <= 12 ? n.slice(i).toLowerCase() : '(none)'; }
@@ -670,6 +743,7 @@ function drawMap() {
     $('#tm-empty').innerHTML = `${pose('sleeping')}<b>${d.letter} isn’t scanned yet</b>${gb(d.free)} free of ${gb(d.size)}.<div style="margin-top:12px"><button class="btn pri" data-scan="${d.letter}">Scan ${d.letter}</button></div>`;
     $('#tm-empty').style.display = '';
     $('#map-sel').innerHTML = `<h2>${d.letter} ${esc(d.label || '')}</h2><div class="kv"><span>Free</span><b>${gb(d.free)}</b><span>Size</span><span>${gb(d.size)}</span></div>`;
+    $('#map-types').hidden = true;
     $('#map-legend').innerHTML = '<div class="faint" style="font-size:12.5px">Shows up after a scan.</div>';
     return;
   }
@@ -744,10 +818,17 @@ function drawSel() {
 }
 function drawLegend() {
   const el = $('#map-legend');
+  $('#map-types').hidden = mapColor !== 'folder';
   if (mapColor === 'folder') {
     $('#leg-title').textContent = 'Folders here';
     const items = mapItems(mapRoot);
-    el.innerHTML = items.slice(0, 60).map((it, i) => { const nm = it.node ? it.node.n : it.rest ? 'Small files' : it.file[0]; return `<div class="row" data-i="${i}"><span class="sw" style="background:${it.rest ? '#555' : `hsl(${HUES[i % HUES.length]} 68% 50%)`}"></span><span class="nm">${it.node ? '📁 ' : ''}${esc(nm)}</span><b>${gb(it.v)}</b></div>`; }).join('');
+    const rows = items.map((it, i) => ({ it, i, type: it.node ? folderType(it.node.p) : null }));
+    const selected = mapTypeChips(rows.filter(r => r.it.node));
+    const visible = selected === 'All' ? rows : rows.filter(r => r.type?.label === selected);
+    el.innerHTML = visible.slice(0, 60).map(({ it, i, type }) => {
+      const nm = it.node ? it.node.n : it.rest ? 'Small files' : it.file[0];
+      return `<div class="row" data-i="${i}"><span class="sw" style="background:${it.rest ? '#555' : `hsl(${HUES[i % HUES.length]} 68% 50%)`}"></span><span class="nm" title="${esc(nm)}">${it.node ? '📁 ' : ''}${esc(nm)}</span>${type ? typeTag(type) : ''}<b>${gb(it.v)}</b></div>`;
+    }).join('') || '<div class="faint">No folders match</div>';
     $$('#map-legend .row').forEach(r => r.onclick = () => { const it = items[+r.dataset.i]; if (it.node) { mapRoot = it.node; mapSel = null; drawMap(); } });
   } else {
     $('#leg-title').textContent = 'File types here';
@@ -889,11 +970,20 @@ $('#ct-growth').textContent = growthItems('last', true).filter(x => x.c > 0).len
 renderers.folders = function () {
   $('#f-sub').textContent = `All ${num(allFolders.length)} folders bigger than ${DATA.config.minFolderMB} MB.`;
   driveOpts($('#f-drive'));
+  const folders = allFolders.map(r => ({ ...r, type: folderType(r.p) }));
+  const chips = typeChips($('#f-types'), () => render());
   const render = table($('#f-table'), {
-    rows: () => { const dr = $('#f-drive').value, dp = +$('#f-depth').value, lf = $('#f-leaf').checked; return allFolders.filter(r => (!dr || r.drive === dr) && r.depth <= dp && (!lf || r.leaf)); },
+    rows: () => {
+      const dr = $('#f-drive').value, dp = +$('#f-depth').value, lf = $('#f-leaf').checked;
+      return folders.filter(r => (!dr || r.drive === dr) && r.depth <= dp && (!lf || r.leaf));
+    },
     q: '#f-q', text: r => r.p,
+    filter: rows => {
+      const selected = chips(rows);
+      return selected === 'All' ? rows : rows.filter(r => r.type.label === selected);
+    },
     cols: [
-      { k: 'p', l: 'Folder', cls: 'path mono', f: r => pathCell(r.p) },
+      { k: 'p', l: 'Folder', cls: 'path mono', f: r => pathCell(r.p) + typeTag(r.type) },
       sizeCol,
       { k: 'pct', l: '% of drive', num: 1, v: r => r.s / r.total, f: r => (r.s / r.total * 100).toFixed(1) + '%' },
       { k: 'f', l: 'Files', num: 1, f: r => num(r.f) },
@@ -968,22 +1058,57 @@ let pMode = 'all';
 function unusedDays(p) { return p.lastUsed ? (NOW - isoT(p.lastUsed)) / 86400 : null; }
 function unusedPrograms() { return DATA.programs.filter(p => { const d = unusedDays(p); return d !== null ? d > DATA.config.unusedProgramDays : (DATA.prefetchOk && p.installed && (NOW - isoT(p.installed)) / 86400 > DATA.config.unusedProgramDays && p.dir); }); }
 function uniqSize(list) { const seen = new Set(); return list.reduce((a, p) => { const k = (p.dir || p.name).toLowerCase(); if (seen.has(k)) return a; seen.add(k); return a + (p.size || 0); }, 0); }
+function programGroups(rows) {
+  return TYPE_RULES.map(type => {
+    const programs = rows.filter(r => r.type === type);
+    return { type, programs, size: uniqSize(programs) };
+  }).filter(g => g.programs.length).sort((a, b) => b.size - a.size);
+}
 renderers.programs = function () {
   $('#p-sub').innerHTML = `${DATA.programs.length} installed programs, ${gb(uniqSize(DATA.programs))} in total.` + (DATA.prefetchOk ? '' : ' <span class="tag review" title="Run the nightly task (it runs as admin) to read Windows Prefetch for better last-used dates">Last-used dates are limited in this scan</span>');
   const un = new Set(unusedPrograms());
-  const render = table($('#p-table'), {
-    rows: () => DATA.programs.map(p => ({ ...p, s: p.size, _p: p })).filter(p => pMode === 'all' || (pMode === 'unused' ? un.has(p._p) : p.s > 1073741824)),
-    q: '#p-q', text: r => r.name + ' ' + (r.publisher || ''), id: r => 'prog:' + r.id,
-    cols: [
+  const programs = DATA.programs.map(p => ({ ...p, s: p.size, _p: p, type: programType(p) }));
+  $('#p-totals').textContent = programGroups(programs).slice(0, 4).map(g => g.type.label + ' ' + gb(g.size)).join(' · ');
+  const chips = typeChips($('#p-types'), render);
+  const cols = [
       { k: 'name', l: 'Program', f: r => `<b>${esc(r.name)}</b><div class="faint" style="font-size:12px">${esc(r.publisher || '')}${r.version ? ' · v' + esc(r.version) : ''}</div>` },
       sizeCol,
       { k: 'installed', l: 'Installed', num: 1, v: r => isoT(r.installed), f: r => r.installed ? dateStr(isoT(r.installed)) : '—' },
       { k: 'lastUsed', l: 'Last used', num: 1, v: r => isoT(r.lastUsed), f: r => r.lastUsed ? `<span title="${new Date(r.lastUsed).toLocaleString()} (via ${esc(r.source)})">${ago(isoT(r.lastUsed))}</span>` : '<span class="faint">no record</span>' },
       { k: 'st', l: 'Status', v: r => unusedDays(r) ?? 99999, f: r => { const d = unusedDays(r); return d === null ? (un.has(r._p) ? '<span class="tag review">never seen running</span>' : '<span class="tag">unknown</span>') : d > DATA.config.unusedProgramDays ? `<span class="tag keep">unused ${d > 365 ? (d / 365).toFixed(1) + ' yrs' : Math.round(d / 30) + ' mo'}</span>` : '<span class="tag safe">in use</span>'; } },
       { k: 'x', l: '', f: r => `<div class="acts">${r.dir ? `<button class="btn" data-act="open" data-p="${esc(r.dir)}" title="Show folder">📂</button>` : ''}${r.uninstall ? `<button class="btn danger" data-act="uninstall" data-id="${r.id}">Uninstall</button>` : ''}</div>` },
-    ]
-  });
+  ];
+  const groups = new Map();
+  function render() {
+    const q = $('#p-q').value.trim().toLowerCase();
+    const rows = programs.filter(p => (pMode === 'all' || (pMode === 'unused' ? un.has(p._p) : p.s > 1073741824))
+      && (p.name + ' ' + (p.publisher || '')).toLowerCase().includes(q));
+    const selected = chips(rows);
+    const visible = programGroups(selected === 'All' ? rows : rows.filter(p => p.type.label === selected));
+    const container = $('#p-table');
+    const nodes = visible.map(g => {
+      let group = groups.get(g.type);
+      if (!group) {
+        const el = document.createElement('details');
+        el.className = 'card program-group';
+        el.open = true;
+        el.innerHTML = '<summary></summary><div></div>';
+        group = { el, rows: g.programs };
+        group.render = table(el.lastElementChild, { rows: () => group.rows, id: r => 'prog:' + r.id, cols });
+        groups.set(g.type, group);
+      } else {
+        group.rows = g.programs;
+        group.render();
+      }
+      group.el.firstElementChild.innerHTML = esc(g.type.label) + ` <small>${num(g.programs.length)} · ${gb(g.size)}</small>`;
+      return group.el;
+    });
+    if (nodes.length) container.replaceChildren(...nodes);
+    else container.innerHTML = `<div class="card">${emptyState('No programs match')}</div>`;
+  }
   seg($('#p-mode'), v => { pMode = v; render(); });
+  $('#p-q').addEventListener('input', render);
+  render();
 };
 $('#ct-programs').textContent = unusedPrograms().length || '';
 

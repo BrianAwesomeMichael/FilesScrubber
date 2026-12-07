@@ -492,6 +492,7 @@ function Get-Programs {
                     publisher = $p.Publisher
                     version   = $p.DisplayVersion
                     installed = $inst
+                    installLocation = $p.InstallLocation
                     dir       = $dir
                     size      = $size
                     lastUsed  = $(if ($last) { $last.ToString('s') } else { $null })
