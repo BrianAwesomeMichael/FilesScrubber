@@ -1,5 +1,5 @@
 <!--
-  The tray app (FilesScrubber.exe, shown as Dumpé). Build it with packaging\build-installer.ps1, which builds
+  The desktop app (FilesScrubber.exe, shown as Dumpé). Build it with packaging\build-installer.ps1, which builds
   outside Dropbox (E:\build\FilesScrubber) and makes the installer. Updates come through MeditechUpdater.
 -->
 <Project Sdk="Microsoft.NET.Sdk">
@@ -32,10 +32,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\lib\Tray.cs" Link="Tray.cs" />
+    <Compile Include="..\lib\App.cs" Link="App.cs" />
     <Compile Include="..\lib\ReportWindow.cs" Link="ReportWindow.cs" />
     <Compile Include="..\lib\Api.cs" Link="Api.cs" />
     <Compile Include="..\lib\ReportActions.cs" Link="ReportActions.cs" />
+    <EmbeddedResource Include="..\lib\DesktopSidebar.js" LogicalName="DesktopSidebar.js" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50" />
   </ItemGroup>
 

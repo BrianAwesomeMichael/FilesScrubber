@@ -10,7 +10,8 @@
 param(
     [string[]]$Drives,
     [switch]$Open,        # open the report when finished
-    [switch]$Scheduled
+    [switch]$Scheduled,
+    [switch]$NotifyOnly
 )
 
 $ErrorActionPreference = 'Continue'
@@ -18,9 +19,63 @@ $Root = $PSScriptRoot
 $started = Get-Date
 try { [Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'BelowNormal' } catch {}
 
+function Format-ToastBytes([double]$bytes) {
+    if ($bytes -ge 1TB) { return '{0:0.00} TB' -f ($bytes / 1TB) }
+    if ($bytes -ge 100GB) { return '{0:0} GB' -f ($bytes / 1GB) }
+    if ($bytes -ge 1GB) { return '{0:0.0} GB' -f ($bytes / 1GB) }
+    return '{0:0} MB' -f ($bytes / 1MB)
+}
+
+function Test-DesktopSession {
+    [Environment]::UserInteractive -and [Diagnostics.Process]::GetCurrentProcess().SessionId -gt 0
+}
+
+function Show-ReportToast([string]$statusPath) {
+    try {
+        if (-not (Test-DesktopSession)) { return }
+        $culture = [Globalization.CultureInfo]::InvariantCulture
+        $worst = ''
+        $lowestFree = 2
+        $lines = @(foreach ($line in (Get-Content -LiteralPath $statusPath -ErrorAction Stop)) {
+            if ($line -notmatch '^drive=([A-Z]:)\|(-?\d+)\|(\d+)\|(-?\d+)$') { continue }
+            $drive = $Matches[1]
+            $free = [double]::Parse($Matches[2], $culture)
+            $size = [double]::Parse($Matches[3], $culture)
+            $change = [double]::Parse($Matches[4], $culture)
+            if ($size -gt 0 -and ($free / $size) -lt $lowestFree) {
+                $lowestFree = $free / $size
+                $worst = $drive
+            }
+            $detail = "$drive $(Format-ToastBytes $free) free"
+            if ([Math]::Abs($change) -ge 100MB) {
+                $direction = if ($change -lt 0) { 'lost' } else { 'gained' }
+                $detail += " ($direction $(Format-ToastBytes ([Math]::Abs($change))))"
+            }
+            $detail
+        })
+        if (-not $lines.Count) { return }
+        $title = "Report's ready"
+        if ($lowestFree -lt 0.05) { $title += ". $worst is almost full" }
+        $safeTitle = [Security.SecurityElement]::Escape($title)
+        $safeBody = [Security.SecurityElement]::Escape(($lines -join "`n"))
+        $manager = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+        $xml = [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]::new()
+        $xml.LoadXml("<toast activationType='protocol' launch='meditech-dumpe:'><visual><binding template='ToastGeneric'><text>$safeTitle</text><text>$safeBody</text></binding></visual></toast>")
+        $toast = [Windows.UI.Notifications.ToastNotification, Windows.UI.Notifications, ContentType = WindowsRuntime]::new($xml)
+        $manager::CreateToastNotifier('Meditech.Dumpe').Show($toast)
+    } catch {
+        # A missing shortcut or desktop must never fail the scan.
+    }
+}
+
+
 # ---------------- config ----------------
 $cfg = Get-Content -LiteralPath (Join-Path $Root 'config.json') -Raw | ConvertFrom-Json
 $OutDir = if ($cfg.reportFolder) { [Environment]::ExpandEnvironmentVariables($cfg.reportFolder) } else { Join-Path $Root 'Reports' }
+if ($NotifyOnly) {
+    Show-ReportToast (Join-Path $OutDir 'status.txt')
+    return
+}
 $HistDir = Join-Path $OutDir 'history'
 $LogDir = Join-Path $OutDir 'logs'
 foreach ($d in $OutDir, $HistDir, $LogDir) { if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null } }
@@ -532,7 +587,7 @@ $reportFile = Join-Path $OutDir "FilesScrubber_$stamp.html"
 Get-ChildItem -LiteralPath $OutDir -Filter 'FilesScrubber_*.html' | Sort-Object LastWriteTime -Descending | Select-Object -Skip ([int]$cfg.keepReports) | Remove-Item -Force
 Get-ChildItem -LiteralPath $LogDir -Filter '*.log' | Sort-Object LastWriteTime -Descending | Select-Object -Skip 60 | Remove-Item -Force
 
-# small status file for the tray app
+# small status file for the report window and notification
 $st = @("generated=$($finished.ToString('s'))", "partial=$([int][bool]$data.partial)")
 foreach ($g in ($hist | Group-Object { $_.d })) {
     $rows = @($g.Group | Sort-Object { $_.t })
@@ -540,10 +595,23 @@ foreach ($g in ($hist | Group-Object { $_.d })) {
     $chg = if ($rows.Count -gt 1) { [long]$cur.f - [long]$rows[-2].f } else { 0 }
     $st += "drive=$($g.Name)|$($cur.f)|$($cur.s)|$chg"
 }
-Set-Content -LiteralPath (Join-Path $OutDir 'status.txt') -Value $st -Encoding UTF8
+$statusPath = Join-Path $OutDir 'status.txt'
+$statusWritten = $false
+try {
+    Set-Content -LiteralPath $statusPath -Value $st -Encoding UTF8 -ErrorAction Stop
+    $statusWritten = $true
+} catch { Log "Couldn't write scan status: $_" }
 Remove-Item -LiteralPath $LockFile -Force -ErrorAction SilentlyContinue
 Log ("Done in {0:N0} min. Report: {1}" -f ($finished - $started).TotalMinutes, $reportFile)
-# the report server runs in its own window (the installed copy has no .bat files)
+if ($Scheduled -and $statusWritten) {
+    if (Test-DesktopSession) { Show-ReportToast $statusPath }
+    else {
+        try { Start-ScheduledTask -TaskName 'FilesScrubber Nightly Notification' -ErrorAction Stop }
+        catch { } # No interactive session or no companion task.
+    }
+}
+
+# Open the desktop window if requested.
 if ($Open) {
     $app = Join-Path $Root 'FilesScrubber.exe'
     if (-not (Test-Path -LiteralPath $app)) { $app = Join-Path $env:LOCALAPPDATA 'Programs\FilesScrubber\FilesScrubber.exe' }

@@ -1,10 +1,11 @@
+using System.Diagnostics;
 using System.Drawing;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-sealed class ReportWindow : Form
+sealed class ReportWindow : Form, IMessageFilter
 {
     static readonly Color Night = Color.FromArgb(0x10, 0x18, 0x2F);
     readonly WebView2 view = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Night };
@@ -17,11 +18,16 @@ sealed class ReportWindow : Form
     readonly Action<string> openExternal, log;
     FormWindowState lastState;
     bool showingEmpty;
+    volatile bool minimized;
+    long lastInput = Stopwatch.GetTimestamp();
+
+    public bool IsMinimized => minimized;
+    public bool IsIdle => minimized || Stopwatch.GetElapsedTime(Interlocked.Read(ref lastInput)) >= TimeSpan.FromMinutes(20);
 
     sealed record Placement(int X, int Y, int Width, int Height, bool Maximized);
 
     public ReportWindow(string root, string reports, Action startScan, Func<bool> isScanning,
-        Action<string> openExternal, Action<string> log)
+        Action<string> openExternal, Action<string> log, bool startMinimized)
     {
         this.root = root;
         this.reports = reports;
@@ -42,7 +48,18 @@ sealed class ReportWindow : Form
         StartPosition = FormStartPosition.CenterScreen;
         RestorePlacement();
         lastState = WindowState;
-        Resize += (_, _) => { if (WindowState != FormWindowState.Minimized) lastState = WindowState; };
+        Resize += (_, _) =>
+        {
+            minimized = WindowState == FormWindowState.Minimized;
+            if (!minimized)
+            {
+                lastState = WindowState;
+                MarkInput();
+            }
+        };
+        if (startMinimized) WindowState = FormWindowState.Minimized;
+        minimized = startMinimized;
+        Application.AddMessageFilter(this);
         FormClosed += (_, _) => SavePlacement();
         Controls.Add(view);
         waitForReport.Tick += (_, _) => { if (File.Exists(latest) && !isScanning()) LoadReport(); };
@@ -53,6 +70,16 @@ sealed class ReportWindow : Form
     {
         if (WindowState == FormWindowState.Minimized) WindowState = lastState;
         Activate();
+    }
+
+    void MarkInput() => Interlocked.Exchange(ref lastInput, Stopwatch.GetTimestamp());
+
+    public bool PreFilterMessage(ref Message message)
+    {
+        if ((message.Msg is >= 0x100 and <= 0x109 or >= 0x200 and <= 0x20E or >= 0xA0 and <= 0xAD) &&
+            ((IsHandleCreated && message.HWnd == Handle) || Control.FromChildHandle(message.HWnd)?.FindForm() == this))
+            MarkInput();
+        return false;
     }
 
     async Task InitializeAsync()
@@ -72,6 +99,9 @@ sealed class ReportWindow : Form
             web.Settings.AreDevToolsEnabled = false;
 #endif
             new Api(root, reports, token).Register(web);
+            using var script = new StreamReader(typeof(ReportWindow).Assembly.GetManifestResourceStream("DesktopSidebar.js")!);
+            await web.AddScriptToExecuteOnDocumentCreatedAsync(await script.ReadToEndAsync());
+            if (IsDisposed) return;
             web.NavigationStarting += (_, args) =>
             {
                 if (showingEmpty && args.Uri == "about:blank") return;
@@ -87,6 +117,9 @@ sealed class ReportWindow : Form
             };
             web.WebMessageReceived += (_, args) =>
             {
+                if (args.WebMessageAsJson == "\"desktop-input\"" &&
+                    Uri.TryCreate(args.Source, UriKind.Absolute, out var source) && Api.IsReportOrigin(source))
+                    MarkInput();
                 if (showingEmpty && args.Source == "about:blank" &&
                     args.WebMessageAsJson == JsonSerializer.Serialize(token)) startScan();
             };
@@ -103,7 +136,7 @@ sealed class ReportWindow : Form
             Controls.Add(new Label
             {
                 Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
-                Text = "Couldn't open the report. See tray.log."
+                Text = "Couldn't open the report. See app.log."
             });
         }
     }
@@ -189,6 +222,7 @@ sealed class ReportWindow : Form
     {
         if (disposing)
         {
+            Application.RemoveMessageFilter(this);
             waitForReport.Dispose();
             appIcon?.Dispose();
         }

@@ -4,9 +4,9 @@
 ; - Per user, no admin: installs to %LOCALAPPDATA%\Programs\FilesScrubber. Updates run without admin too.
 ; - Reports\ (scan results) and config.json (settings) live in the install folder and are kept across updates:
 ;   config.json is only written when there isn't one yet.
-; - Updates: the tray app downloads a newer version by itself (MeditechUpdater) and runs this installer silently once
-;   no scan is running and the report isn't in use. The installer closes it, installs, and starts it again.
-; - The nightly scan (a scheduled task) needs admin, so the tray menu sets it up: "Nightly scan is OFF".
+; - Updates: the desktop app downloads a newer version by itself (MeditechUpdater) and runs this installer silently once
+;   no scan is running and the report window is minimized or idle. The app closes before setup replaces it.
+; - The nightly scan (a scheduled task) needs admin, so the report sidebar opens its setup.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -51,16 +51,20 @@ Source: "{#Stage}\config.json"; DestDir: "{app}"; Flags: onlyifdoesntexist unins
 Root: HKCU; Subkey: "Software\Meditech\Apps\FilesScrubber"; ValueType: string; ValueName: "Version"; ValueData: "{#AppVersion}"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Meditech\Apps\FilesScrubber"; ValueType: string; ValueName: "InstallDir"; ValueData: "{app}"
 Root: HKCU; Subkey: "Software\Meditech\Apps\FilesScrubber"; ValueType: string; ValueName: "Exe"; ValueData: "FilesScrubber.exe"
-; Starts with Windows (the tray menu can turn this off). Replaces the old Install-App.ps1 entry.
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "FilesScrubber"; ValueData: """{app}\FilesScrubber.exe"""; Flags: uninsdeletevalue
+; Remove the old startup entry.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "FilesScrubber"; Flags: deletevalue
+; Clicking a report toast opens the desktop app.
+Root: HKCU; Subkey: "Software\Classes\meditech-dumpe"; ValueType: string; ValueData: "URL:Dumpé"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\meditech-dumpe"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\meditech-dumpe\shell\open\command"; ValueType: string; ValueData: """{app}\FilesScrubber.exe"" /open"
 
 [Icons]
-Name: "{userprograms}\Dumpé"; Filename: "{app}\FilesScrubber.exe"; Parameters: "/open"; WorkingDir: "{app}"; Comment: "See what's eating your disk space"
+Name: "{userprograms}\Dumpé"; Filename: "{app}\FilesScrubber.exe"; Parameters: "/open"; WorkingDir: "{app}"; Comment: "See what's eating your disk space"; AppUserModelID: "Meditech.Dumpe"
 
 [Run]
 Filename: "{app}\FilesScrubber.exe"; Description: "Start Dumpé"; Flags: nowait postinstall; Check: not WizardSilent
 ; An update (silent): start the new version again.
-Filename: "{app}\FilesScrubber.exe"; Flags: nowait; Check: WizardSilent
+Filename: "{app}\FilesScrubber.exe"; Parameters: "/after-update"; Flags: nowait; Check: WizardSilent
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM FilesScrubber.exe /FI ""USERNAME eq {username}"""; Flags: runhidden waituntilterminated; RunOnceId: "StopApp"
@@ -70,7 +74,6 @@ procedure StopApp;
 var
   rc: Integer;
 begin
-  // The tray app. (When it closes itself for an update it also stops its report server.)
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM FilesScrubber.exe /FI "USERNAME eq ' + GetUserNameString + '"', '', SW_HIDE, ewWaitUntilTerminated, rc);
 end;
 
@@ -85,7 +88,7 @@ begin
          '-NoProfile -NonInteractive -Command "Wait-Process -Name FilesScrubber -Timeout 15 -ErrorAction SilentlyContinue"',
          '', SW_HIDE, ewWaitUntilTerminated, rc);
   end;
-  // Nothing to save in the tray app, so closing it by hand-install is safe too. A scan, if one runs, keeps going.
+  // A scan keeps running if setup closes the report window.
   StopApp;
   Sleep(1000); // let Windows release the exe
 end;

@@ -19,6 +19,7 @@ sealed class ReportActions(string root, string reports)
     {
         try
         {
+            if (action == "appinfo") return App.Info();
             if (action == "ping") return new { ok = true };
             if (action == "status") return new { ok = true, scanning = IsScanning(), generated = Generated() };
 
@@ -29,6 +30,10 @@ sealed class ReportActions(string root, string reports)
                 string path = Value(args, "path");
                 return action switch
                 {
+                    "setupnightly" => App.SetupNightly(notificationsOnly: false),
+                    "setupnotifications" => App.SetupNightly(notificationsOnly: true),
+                    "checkupdate" => App.CheckUpdate(),
+                    "actionlog" => OpenActionLog(),
                     "scan" => Scan(Value(args, "drive")),
                     "open" => Explorer(path, select: true),
                     "browse" => Explorer(path, select: false),
@@ -236,6 +241,15 @@ sealed class ReportActions(string root, string reports)
         return Error("No uninstaller registered.");
     }
 
+    object OpenActionLog()
+    {
+        if (!File.Exists(actionLog)) return new { ok = true, message = "Nothing moved or deleted yet." };
+        using var process = Process.Start(new ProcessStartInfo("notepad.exe") { ArgumentList = { actionLog } });
+        return new { ok = true };
+    }
+
+    public void StartAllDrives() => Invoke("scan");
+
     object Scan(string drive)
     {
         if (IsScanning()) return Error("A scan is already running. Wait for it to finish.");
@@ -272,17 +286,22 @@ sealed class ReportActions(string root, string reports)
         return start;
     }
 
-    bool IsScanning()
+    public bool IsScanning()
     {
         try
         {
             if (Volatile.Read(ref startedScan) is { HasExited: false }) return true;
-            if (!int.TryParse(File.ReadAllText(Path.Combine(reports, "scan.lock")).Trim(), out int pid) || pid <= 0)
-                return false;
+            string lockPath = Path.Combine(reports, "scan.lock");
+            if (!int.TryParse(File.ReadAllText(lockPath).Trim(), out int pid) || pid <= 0)
+                return DateTime.Now - File.GetLastWriteTime(lockPath) < TimeSpan.FromMinutes(2);
             using var process = Process.GetProcessById(pid);
             return process.ProcessName.StartsWith("powershell", IgnoreCase);
         }
-        catch (Exception ex) when (IsFileError(ex) || ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException)
         {
             return false;
         }
