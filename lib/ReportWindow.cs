@@ -96,7 +96,7 @@ sealed class ReportWindow : Form, IMessageFilter
 #if !DEBUG
             web.Settings.AreDevToolsEnabled = false;
 #endif
-            new Api(reports, token, actions).Register(web);
+            new Api(root, reports, token, actions).Register(web);
             using var script = new StreamReader(typeof(ReportWindow).Assembly.GetManifestResourceStream("DesktopSidebar.js")!);
             await web.AddScriptToExecuteOnDocumentCreatedAsync(await script.ReadToEndAsync());
             if (IsDisposed) return;

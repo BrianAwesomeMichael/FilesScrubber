@@ -1,8 +1,9 @@
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 
-sealed class Api(string reports, string token, ReportActions actions)
+sealed class Api(string root, string reports, string token, ReportActions actions)
 {
+    static string? art;
     public const string Host = "dumpe.report";
     public const string Origin = "https://" + Host;
 
@@ -75,7 +76,7 @@ sealed class Api(string reports, string token, ReportActions actions)
     {
         try
         {
-            var report = new MemoryStream(File.ReadAllBytes(Path.Combine(reports, "latest.html")));
+            var report = new MemoryStream(BuildReport() ?? File.ReadAllBytes(Path.Combine(reports, "latest.html")));
             return environment.CreateWebResourceResponse(report, 200, "OK",
                 "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
         }
@@ -85,5 +86,40 @@ sealed class Api(string reports, string token, ReportActions actions)
             return environment.CreateWebResourceResponse(message, 404, "Not Found",
                 "Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store");
         }
+    }
+
+    // The installed page plus the last scan's data, as FilesScrubber.ps1 writes latest.html, so an update shows
+    // its new page right away instead of after the next scan. Null falls back to the saved latest.html.
+    byte[]? BuildReport()
+    {
+        try
+        {
+            string template = File.ReadAllText(Path.Combine(root, "lib", "report.html"));
+            string data = File.ReadAllText(Path.Combine(reports, "latest.json")).Trim();
+            if (data.Length == 0 || !template.Contains("/*__DATA__*/null")) return null;
+            art ??= ArtJson();
+            return System.Text.Encoding.UTF8.GetBytes(template.Replace("/*__ART__*/{}", art)
+                .Replace("/*__DATA__*/null", data.Replace("</", @"<\/")));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    string ArtJson()
+    {
+        var items = new Dictionary<string, string>();
+        var folder = new DirectoryInfo(Path.Combine(root, "lib", "dumpe"));
+        if (!folder.Exists) return "{}";
+        foreach (var file in folder.EnumerateFiles().OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            string? mime = file.Extension.ToLowerInvariant() switch
+            {
+                ".webp" => "image/webp", ".png" => "image/png", ".woff2" => "font/woff2", _ => null
+            };
+            if (mime is null) continue;
+            string name = file.Extension.Equals(".woff2", StringComparison.OrdinalIgnoreCase)
+                ? "font" : Path.GetFileNameWithoutExtension(file.Name);
+            items[name] = $"data:{mime};base64," + Convert.ToBase64String(File.ReadAllBytes(file.FullName));
+        }
+        return JsonSerializer.Serialize(items);
     }
 }
