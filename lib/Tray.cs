@@ -276,13 +276,18 @@ static class App
         if (scan != null && !scan.HasExited) return true;
         string lockFile = Path.Combine(Reports, "scan.lock");
         if (!File.Exists(lockFile)) return false;
+        int pid;
+        try { pid = int.Parse(File.ReadAllText(lockFile).Trim()); }
+        catch { return true; } // being written right now: a scan is starting
         try
         {
-            int pid = int.Parse(File.ReadAllText(lockFile).Trim());
-            Process p = Process.GetProcessById(pid);
-            return !p.HasExited && p.ProcessName.ToLowerInvariant().Contains("powershell");
+            // Only ask whether it exists and what it is: the nightly scan runs elevated, and HasExited on an
+            // elevated process throws "access denied" from this (non-elevated) app.
+            using (Process p = Process.GetProcessById(pid))
+                return p.ProcessName.ToLowerInvariant().Contains("powershell");
         }
-        catch { return false; }
+        catch (ArgumentException) { return false; }  // no such process: a scan that crashed left its lock behind
+        catch { return true; }                       // can't tell: assume a scan runs, so no update installs mid-scan
     }
 
     static string Gb(double b)

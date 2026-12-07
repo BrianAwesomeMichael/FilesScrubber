@@ -9,9 +9,11 @@ Finds out where your disk space went, every night, while you sleep.
 | **Install-App.bat** | Builds the installer from this folder and installs Dumpé on this PC: Start Menu entry, tray icon by the clock, starts with Windows, and a notification when each nightly report is ready. |
 | **Publish Update.bat** | Builds the next version and publishes it through MeditechUpdater. Every PC with Dumpé updates itself within about 6 hours. |
 | **Copy To Dropbox.bat** | Copies the last build to `Dropbox\Builds\FilesScrubber\latest`. |
-| **Install-Nightly-Scan.bat** | One-time setup. Scans every night at midnight, wakes the PC, stops by 5 AM. |
-| **Open-Report.bat** | Opens the latest report with working buttons. Keep its window open while you use the report. |
-| **Run-Scan-Now.bat** | Scans right now instead of waiting for midnight. |
+| **Install-Nightly-Scan.bat** | One-time setup (or tray menu: **Nightly scan is OFF**). Scans every night at midnight, wakes the PC, stops by 5 AM. |
+| **Open-Report.bat** | Opens the latest report with working buttons, without the tray app. Keep its window open while you use the report. |
+| **Run-Scan-Now.bat** | Scans right now instead of waiting for midnight (or tray menu: **Scan now**). |
+
+These three run the installed copy when Dumpé is installed, so every scan lands in the same `Reports\`.
 
 ## In the report
 

@@ -50,7 +50,7 @@ if ($published -and $new -le $published) { throw "Version $new isn't newer than 
 Write-Host "Building Dumpé $new (csproj had $current; published: $(if ($published) { $published } else { 'none' }))"
 
 $xml = [regex]::Replace($xml, '<Version>[^<]+</Version>', "<Version>$($new.ToString(3))</Version>")
-[IO.File]::WriteAllText($csproj, $xml, (New-Object System.Text.UTF8Encoding $true))
+[IO.File]::WriteAllText($csproj, $xml, (New-Object System.Text.UTF8Encoding $false))
 
 $setup = & (Join-Path $PSScriptRoot 'build-installer.ps1') -RequireToken -BuildDir $BuildDir | Select-Object -Last 1
 & $publish -App FilesScrubber -Installer $setup -Version $new.ToString(3) -Notes $Notes -Pilot $Pilot @extra

@@ -1,6 +1,6 @@
 # scan results: they list your own files and folders
 Reports/
-# old in-folder build (builds now go to E:buildFilesScrubber)
+# old in-folder build (builds now go to E:\build\FilesScrubber)
 FilesScrubber.exe
 *.pdb
 app/bin/
