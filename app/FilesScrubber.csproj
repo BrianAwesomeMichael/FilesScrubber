@@ -33,6 +33,9 @@
 
   <ItemGroup>
     <Compile Include="..\lib\Tray.cs" Link="Tray.cs" />
+    <Compile Include="..\lib\ReportWindow.cs" Link="ReportWindow.cs" />
+    <Compile Include="..\lib\Api.cs" Link="Api.cs" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50" />
   </ItemGroup>
 
   <!-- Automatic updates from GitHub Releases, shared with the other Meditech programs (builds in the read-only token).

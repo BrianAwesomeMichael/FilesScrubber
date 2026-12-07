@@ -2,6 +2,7 @@
 // Updates itself through MeditechUpdater (MeditechUpdate.cs is compiled in by the csproj).
 using System;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -16,9 +17,11 @@ static class App
 {
     const string TaskName = "FilesScrubber Nightly Scan";
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    static string Root, Reports, UrlFile, SeenFile;
+    const string ActivationWindow = "FilesScrubberTray_activation";
+    static string Root, Reports, SeenFile;
     static NotifyIcon tray;
-    static Process server, scan;
+    static Process scan;
+    static volatile ReportWindow? reportWindow;
     static ToolStripMenuItem miOpen, miScan, miLast, miNext, miStartup;
     static SynchronizationContext ui;
     static DateTime lastNotified = DateTime.MinValue;
@@ -28,7 +31,16 @@ static class App
     static Meditech.Updates.AppUpdate update;
     static ToolStripMenuItem miVersion;
     static string Version, LogFile;
-    static DateTime lastOpen = DateTime.MinValue;
+    static long lastOpen;
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr FindWindow(string? className, string windowName);
+
+    [DllImport("user32.dll")]
+    static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+    [DllImport("user32.dll")]
+    static extern bool AllowSetForegroundWindow(uint processId);
 
     [STAThread]
     static void Main(string[] args)
@@ -36,13 +48,22 @@ static class App
         bool created;
         Mutex mutex = new Mutex(true, "FilesScrubberTray_single", out created);
         EventWaitHandle evt = new EventWaitHandle(false, EventResetMode.AutoReset, "FilesScrubberTray_open");
-        if (!created) { evt.Set(); return; } // already running: ask it to open the report
+        if (!created)
+        {
+            IntPtr window = FindWindow(null, ActivationWindow);
+            if (window != IntPtr.Zero && GetWindowThreadProcessId(window, out uint owner) != 0)
+                AllowSetForegroundWindow(owner);
+            evt.Set();
+            return;
+        }
+
+        var activationWindow = new NativeWindow();
+        activationWindow.CreateHandle(new CreateParams { Caption = ActivationWindow });
 
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
         Reports = ResolveReports();
-        UrlFile = Path.Combine(Path.GetTempPath(), "FilesScrubber_server.url");
         string dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FilesScrubber");
         Directory.CreateDirectory(dataDir);
         SeenFile = Path.Combine(dataDir, "last-notified.txt");
@@ -67,6 +88,7 @@ static class App
 
         if (Array.Exists(args, delegate (string a) { return a.Equals("/open", StringComparison.OrdinalIgnoreCase); })) OpenReport();
         Application.Run();
+        activationWindow.DestroyHandle();
         GC.KeepAlive(mutex);
     }
 
@@ -143,8 +165,7 @@ static class App
     static bool IsIdle()
     {
         if (IsScanning()) return false;
-        Process s = server;
-        if (s != null && !s.HasExited && DateTime.Now - lastOpen < TimeSpan.FromMinutes(20)) return false;
+        if (reportWindow != null && DateTime.UtcNow.Ticks - Interlocked.Read(ref lastOpen) < TimeSpan.FromMinutes(20).Ticks) return false;
         return true;
     }
 
@@ -181,31 +202,18 @@ static class App
 
     static void OpenReport()
     {
-        lastOpen = DateTime.Now;
-        if (!File.Exists(Path.Combine(Reports, "latest.html")))
+        Interlocked.Exchange(ref lastOpen, DateTime.UtcNow.Ticks);
+        if (reportWindow is { } existing)
         {
-            Balloon("No report yet", "Dumpé is digging. You'll get a note when the report's ready.", ToolTipIcon.Info);
-            StartScan();
+            existing.BringForward();
             return;
         }
-        if (server != null && !server.HasExited && File.Exists(UrlFile))
-        {
-            Shell(File.ReadAllText(UrlFile).Trim());
-            return;
-        }
-        try { File.Delete(UrlFile); } catch { }
-        server = RunPs("Open-Report.ps1", "-NoBrowser -TokenFile \"" + UrlFile + "\"");
-        DateTime until = DateTime.Now.AddSeconds(20);
-        System.Windows.Forms.Timer w = new System.Windows.Forms.Timer();
-        w.Interval = 250;
-        w.Tick += delegate
-        {
-            string url = null;
-            try { if (File.Exists(UrlFile)) url = File.ReadAllText(UrlFile).Trim(); } catch { }
-            if (!string.IsNullOrEmpty(url)) { w.Stop(); w.Dispose(); Shell(url); }
-            else if (DateTime.Now > until || server.HasExited) { w.Stop(); w.Dispose(); Log("Report server didn't start" + (server.HasExited ? " (exit code " + server.ExitCode + ")" : " in 20 s")); Balloon("The report didn't open", "Click to try again. Details are in tray.log.", ToolTipIcon.Warning); }
-        };
-        w.Start();
+
+        var window = new ReportWindow(Root, Reports, StartScan, IsScanning, Shell, Log);
+        reportWindow = window;
+        window.FormClosed += delegate { reportWindow = null; };
+        window.Show();
+        window.BringForward();
     }
 
     static void FillScanMenu()
@@ -259,7 +267,6 @@ static class App
 
     static void Quit()
     {
-        try { if (server != null && !server.HasExited) server.Kill(); } catch { }
         tray.Visible = false;
         Application.Exit();
     }
