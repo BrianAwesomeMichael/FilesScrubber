@@ -12,8 +12,8 @@ static class App
     const string ActivationWindow = "FilesScrubberTray_activation";
     const string AppId = "Meditech.Dumpe";
     static readonly string Root = AppContext.BaseDirectory;
-    static readonly string DataDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FilesScrubber");
+    static readonly string LocalData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    static readonly string DataDir = Path.Combine(LocalData, "Dumpe");
     static readonly string RestartFile = Path.Combine(DataDir, "update-window.json");
     static readonly string Version = typeof(App).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
@@ -73,8 +73,11 @@ static class App
         if (!args.Contains("/after-update", StringComparer.OrdinalIgnoreCase)) return false;
         try
         {
-            var saved = JsonSerializer.Deserialize<UpdateWindow>(File.ReadAllText(RestartFile));
-            File.Delete(RestartFile);
+            // The previous version saves the window state before setup renames the app.
+            string stateFile = File.Exists(RestartFile)
+                ? RestartFile : Path.Combine(LocalData, "FilesScrubber", "update-window.json");
+            var saved = JsonSerializer.Deserialize<UpdateWindow>(File.ReadAllText(stateFile));
+            File.Delete(stateFile);
             if (saved is null) return false;
             if (saved.Version != Version) updatedVersion = Version;
             return saved.Minimized;

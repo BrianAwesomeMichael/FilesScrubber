@@ -58,9 +58,14 @@ function Show-ReportToast([string]$statusPath) {
         if ($lowestFree -lt 0.05) { $title += ". $worst is almost full" }
         $safeTitle = [Security.SecurityElement]::Escape($title)
         $safeBody = [Security.SecurityElement]::Escape(($lines -join "`n"))
+        $icon = Join-Path $Root 'lib\dumpe\dumpe-256.png'
+        $image = if (Test-Path -LiteralPath $icon -PathType Leaf) {
+            $uri = [Security.SecurityElement]::Escape(([uri]$icon).AbsoluteUri)
+            "<image placement='appLogoOverride' src='$uri'/>"
+        } else { '' }
         $manager = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
         $xml = [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]::new()
-        $xml.LoadXml("<toast activationType='protocol' launch='meditech-dumpe:'><visual><binding template='ToastGeneric'><text>$safeTitle</text><text>$safeBody</text></binding></visual></toast>")
+        $xml.LoadXml("<toast activationType='protocol' launch='meditech-dumpe:'><visual><binding template='ToastGeneric'>$image<text>$safeTitle</text><text>$safeBody</text></binding></visual></toast>")
         $toast = [Windows.UI.Notifications.ToastNotification, Windows.UI.Notifications, ContentType = WindowsRuntime]::new($xml)
         $manager::CreateToastNotifier('Meditech.Dumpe').Show($toast)
     } catch {
@@ -613,8 +618,8 @@ if ($Scheduled -and $statusWritten) {
 
 # Open the desktop window if requested.
 if ($Open) {
-    $app = Join-Path $Root 'FilesScrubber.exe'
-    if (-not (Test-Path -LiteralPath $app)) { $app = Join-Path $env:LOCALAPPDATA 'Programs\FilesScrubber\FilesScrubber.exe' }
+    $app = Join-Path $Root 'Dumpe.exe'
+    if (-not (Test-Path -LiteralPath $app)) { $app = Join-Path $env:LOCALAPPDATA 'Programs\Dumpe\Dumpe.exe' }
     if (Test-Path -LiteralPath $app) { Start-Process -FilePath $app -ArgumentList '/open' }
     else { Write-Warning 'Install Dumpé to open the report.' }
 }

@@ -1,5 +1,5 @@
 @echo off
-set "APP=%LOCALAPPDATA%\Programs\FilesScrubber\FilesScrubber.exe"
+set "APP=%LOCALAPPDATA%\Programs\Dumpe\Dumpe.exe"
 if exist "%APP%" (
     start "" "%APP%" /open
 ) else (

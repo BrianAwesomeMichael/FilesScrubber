@@ -1,6 +1,6 @@
 <!--
-  The desktop app (FilesScrubber.exe, shown as Dumpé). Build it with packaging\build-installer.ps1, which builds
-  outside Dropbox (E:\build\FilesScrubber) and makes the installer. Updates come through MeditechUpdater.
+  The desktop app (Dumpe.exe, shown as Dumpé). Build it with packaging\build-installer.ps1, which builds
+  outside Dropbox (E:\build\Dumpe) and makes the installer. Updates come through MeditechUpdater.
 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
@@ -11,9 +11,9 @@
     <Nullable>annotations</Nullable>
     <!-- MeditechUpdate.cs relies on the implicit usings. -->
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>FilesScrubber</AssemblyName>
+    <AssemblyName>Dumpe</AssemblyName>
     <RootNamespace>FilesScrubber</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Product>Dumpé</Product>
     <AssemblyTitle>Dumpé</AssemblyTitle>
     <Company>Meditech</Company>

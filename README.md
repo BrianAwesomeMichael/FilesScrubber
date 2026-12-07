@@ -1,19 +1,21 @@
-# Dumpé (FilesScrubber)
+# Dumpé
 
 A little gravedigger who digs through your drives every night and leaves a report of where your space went.
 
 ## Use it
 
+Open **Dumpé** from the Start Menu. Your latest report opens in one window. Close the window to quit.
+
 | Double-click | What it does |
 |---|---|
-| **Install-App.bat** | Builds the installer from this folder and installs Dumpé on this PC: Start Menu entry, tray icon by the clock, starts with Windows, and a notification when each nightly report is ready. |
-| **Publish Update.bat** | Builds the next version and publishes it through MeditechUpdater. Every PC with Dumpé updates itself within about 6 hours. |
-| **Copy To Dropbox.bat** | Copies the last build to `Dropbox\Builds\FilesScrubber\latest`. |
-| **Install-Nightly-Scan.bat** | One-time setup (or tray menu: **Nightly scan is off**). Scans every night at midnight, wakes the PC, stops by 5 AM. |
+| **Install-App.bat** | Builds and installs Dumpé on this PC. |
+| **Publish Update.bat** | Builds and publishes the next version through MeditechUpdater. |
+| **Copy To Dropbox.bat** | Copies the last build to `Dropbox\Builds\Dumpe\latest`. |
+| **Install-Nightly-Scan.bat** | Sets up the midnight scan. You can also click **Set it up** in the sidebar. |
 | **Open-Report.bat** | Opens the latest report in Dumpé. |
-| **Run-Scan-Now.bat** | Scans right now instead of waiting for midnight (or tray menu: **Scan now**). |
+| **Run-Scan-Now.bat** | Scans now and opens the report when it’s ready. |
 
-These three run the installed copy when Dumpé is installed, so every scan lands in the same `Reports\`.
+The nightly scan wakes the PC, stops by 5 AM, and sends a Windows notification when the report is ready. Click the notification to open Dumpé.
 
 ## In the report
 
@@ -40,8 +42,7 @@ Reports, logs and history are saved in `Reports\`. The last 30 reports are kept.
 
 ## Installing and updates
 
-- Installed copies live in `%LOCALAPPDATA%\Programs\FilesScrubber` (per user, no admin). `Reports\` and `config.json` there are kept across updates.
-- New PCs install from http://192.168.1.201/Meditech/updates/apps/FilesScrubber/FilesScrubber-Setup.exe once a version is published.
-- Updates come from MeditechUpdater (`app\FilesScrubber.csproj` compiles in its `MeditechUpdate.cs`). The tray app checks a minute after start and every 6 hours, and installs a new version when no scan is running and the report hasn't been opened for 20 minutes. The tray menu's **Version** line shows the status; click it to check now. Log: `%LOCALAPPDATA%\FilesScrubber\tray.log`.
-- `lib\dumpe\` holds Dumpé's poses and the Fraunces heading font (SIL Open Font License, `OFL.txt`). Each report embeds them, so it looks the same opened from a file or from the tray.
-- Builds happen in `E:\build\FilesScrubber` (`packaging\build-installer.ps1`), never in Dropbox. Publishing (`packaging\publish-update.ps1`) needs the signing key and releases token described in the MeditechUpdater README.
+- Dumpé installs to `%LOCALAPPDATA%\Programs\Dumpe` for your Windows account. The app is `Dumpe.exe`.
+- Version 0.2.0 brings `Reports\` and `config.json` over from the old install folder. If **Nightly scan is off** appears after upgrading, click **Set it up** to point the schedule at the new folder.
+- Click the version in the sidebar to check for updates. Dumpé updates when the scan has finished and the window is minimized or has been idle for 20 minutes. The app log is `%LOCALAPPDATA%\Dumpe\app.log`.
+- Builds go to `E:\build\Dumpe`. The installer is `Dumpe-Setup-<version>.exe`. Publishing requires the MeditechUpdater signing key and releases token.

@@ -3,9 +3,9 @@ Publishes a new version of Dumpé (FilesScrubber). Every PC that has it installe
 ~6 hours (anywhere with internet) and installs it by itself once no scan is running and the report isn't in use.
 Publish only when the CEO says so.
 
-  .\packaging\publish-update.ps1                                  # next version (0.1.0 -> 0.1.1), to everyone
+  .\packaging\publish-update.ps1                                  # next version (0.2.0 -> 0.2.1), to everyone
   .\packaging\publish-update.ps1 -Notes "Right-click menu on the map"
-  .\packaging\publish-update.ps1 -Version 0.2.0                   # a specific version number
+  .\packaging\publish-update.ps1 -Version 0.2.1                   # a specific version number
   .\packaging\publish-update.ps1 -Pilot "BOBOFACTION,ART-PC-04"   # only these computers, for now
   .\packaging\publish-update.ps1 -SetRollout all                  # pilot went fine: everyone (no build)
   .\packaging\publish-update.ps1 -SetRollout paused               # stop offering the newest version (no build)
@@ -22,7 +22,7 @@ param(
     [Parameter(ParameterSetName = 'Build')][string]$Notes = "",
     [string]$Pilot,
     [Parameter(ParameterSetName = 'Rollout', Mandatory = $true)][ValidateSet('all', 'pilot', 'paused')][string]$SetRollout,
-    [Parameter(ParameterSetName = 'Build')][string]$BuildDir = 'E:\build\FilesScrubber',
+    [Parameter(ParameterSetName = 'Build')][string]$BuildDir = 'E:\build\Dumpe',
     [string]$KeyFile
 )
 $ErrorActionPreference = 'Stop'
