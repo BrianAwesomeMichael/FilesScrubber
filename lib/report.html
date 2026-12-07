@@ -520,7 +520,7 @@ function driveOpts(sel) { sel.innerHTML = '<option value="">All drives</option>'
 (function () {
   const b = [];
   const gen = new Date(DATA.generated);
-  $('#gen').innerHTML = `Scanned ${gen.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' })}`;
+  if (DRIVES.some(d => !d.notScanned)) $('#gen').innerHTML = `Scanned ${gen.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' })}`;
   DRIVES.filter(d => d.free / d.size < .05).forEach(d => b.push(`<div class="banner bad">⚠️ <div><b>${d.letter} is almost full: only ${gb(d.free)} free.</b> Windows needs ~10–15% free to update and run smoothly. Start with <a href="#" data-go="temps">Temp &amp; caches</a>, then the <a href="#" data-go="map">space map</a>.</div></div>`));
   const part = DRIVES.filter(d => d.partial && !d.notScanned);
   if (part.length || (DATA.skipped || []).length) b.push(`<div class="banner warn">⏱ <div><b>The last scan ran out of time.</b> ${part.map(d => d.letter + ' was only partly scanned (its totals are lower than reality)').concat((DATA.skipped || []).map(s => s + ' was skipped, so these are its previous results')).join('; ')}. Add huge folders you don't care about to <span class="mono">excludePaths</span> in config.json to speed it up.</div></div>`);
@@ -597,7 +597,8 @@ renderers.overview = function () {
   ];
   if (lost > 0) wins.unshift(['growth', 'Lost since last scan', gb(lost), 'See exactly which folders grew', 'var(--bad)']);
   $('#ov-wins').innerHTML = wins.map(w => `<div class="card win" data-go="${w[0]}" ${w[0] === 'files' && w[1].startsWith('Added') ? 'data-mode="recent"' : w[0] === 'files' ? 'data-mode="old"' : ''}><div class="glow" style="--c:${w[4]}"></div><div class="k">${w[1]}</div><div class="v">${w[2]}</div><div class="muted" style="font-size:12.5px">${w[3]}</div></div>`).join('');
-  $$('#ov-wins [data-mode]').forEach(c => c.addEventListener('click', () => setTimeout(() => $(`#fi-mode [data-v=${c.dataset.mode}]`).click(), 0)));
+  // a quick win shows its whole list: clear any filter a tombstone left behind
+  $$('#ov-wins [data-mode]').forEach(c => c.addEventListener('click', () => setTimeout(() => { $('#fi-drive').value = ''; const q = $('#fi-q'); q.value = ''; $(`#fi-mode [data-v=${c.dataset.mode}]`).click(); }, 0)));
 
   const g = growthItems('last', true).concat(growthItems('week', true)).filter(x => x.c > 0);
   const seen = new Set(), top = g.filter(x => !seen.has(x.p) && seen.add(x.p)).sort((a, b) => b.c - a.c).slice(0, 7);
