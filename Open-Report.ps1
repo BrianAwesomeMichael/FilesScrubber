@@ -10,7 +10,7 @@ $cfg = Get-Content -LiteralPath (Join-Path $Root 'config.json') -Raw | ConvertFr
 $OutDir = if ($cfg.reportFolder) { [Environment]::ExpandEnvironmentVariables($cfg.reportFolder) } else { Join-Path $Root 'Reports' }
 if (-not $Report) { $Report = Join-Path $OutDir 'latest.html' }
 if (-not (Test-Path -LiteralPath $Report)) {
-    Write-Host "No report yet. Run 'Run-Scan-Now.bat' first." -ForegroundColor Yellow
+    Write-Host "No report yet. Scan from Dumpé's tray icon first." -ForegroundColor Yellow
     Read-Host 'Press Enter to close'; exit
 }
 $data = Get-Content -LiteralPath (Join-Path $OutDir 'latest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -35,7 +35,7 @@ function Get-Blocked([string]$p) {
     }
     if ($full -match '\\(System Volume Information|\$Recycle\.Bin)(\\|$)') { return 'Protected system area.' }
     if ($full -match '^[A-Za-z]:\\(pagefile|hiberfil|swapfile)\.sys$') { return 'System file - change it in Windows settings.' }
-    if ($full -like "$Root*") { return 'That is FilesScrubber itself.' }
+    if ($full -like "$Root*") { return 'That''s Dumpé itself.' }
     $null
 }
 
@@ -165,9 +165,9 @@ foreach ($port in ([int]$cfg.port)..([int]$cfg.port + 20)) {
 }
 if (-not $listener) { Write-Host 'Could not start the local server.' -ForegroundColor Red; Read-Host; exit }
 $url = "http://localhost:$port/?t=$token"
-$Host.UI.RawUI.WindowTitle = 'FilesScrubber - report server (close this window when done)'
+$Host.UI.RawUI.WindowTitle = 'Dumpé - report server (close this window when done)'
 Write-Host ''
-Write-Host '  FilesScrubber report is open in your browser.' -ForegroundColor Cyan
+Write-Host '  Dumpé''s report is open in your browser.' -ForegroundColor Cyan
 Write-Host "  $url"
 Write-Host '  Keep this window open while you use the buttons. Close it when you are done.' -ForegroundColor DarkGray
 Write-Host ''

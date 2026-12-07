@@ -44,6 +44,7 @@ foreach ($f in 'FilesScrubber.ps1', 'Open-Report.ps1', 'Install-NightlyTask.ps1'
 }
 $lib = New-Item -ItemType Directory -Force (Join-Path $stage 'lib')
 foreach ($f in 'Scanner.cs', 'report.html', 'Move-Item.ps1', 'app.ico') { Copy-Item (Join-Path $root "lib\$f") $lib }
+Copy-Item (Join-Path $root 'lib\dumpe') $lib -Recurse   # character poses + heading font, embedded in each report
 
 # ---- the installer --------------------------------------------------------------------------------------------
 # Inno Setup reads a script as UTF-8 only with a byte-order mark (the app name has an é).

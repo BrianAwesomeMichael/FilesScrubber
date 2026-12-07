@@ -515,7 +515,14 @@ $json = $json.Replace('</', '<\/')
 
 $utf8 = New-Object Text.UTF8Encoding $false
 $template = [IO.File]::ReadAllText((Join-Path $Root 'lib\report.html'), $utf8)
-$html = $template.Replace('/*__DATA__*/null', $json)
+# The character poses and the heading font go inside the report, so it looks the same opened as a file or from the tray
+$art = [ordered]@{}
+foreach ($f in Get-ChildItem -LiteralPath (Join-Path $Root 'lib\dumpe') -File -ErrorAction SilentlyContinue) {
+    $mime = switch ($f.Extension) { '.webp' { 'image/webp' } '.png' { 'image/png' } '.woff2' { 'font/woff2' } default { $null } }
+    if ($mime) { $art[$(if ($f.Extension -eq '.woff2') { 'font' } else { $f.BaseName })] = "data:$mime;base64," + [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName)) }
+}
+$artJson = if ($art.Count) { $art | ConvertTo-Json -Compress } else { '{}' }
+$html = $template.Replace('/*__ART__*/{}', $artJson).Replace('/*__DATA__*/null', $json)
 $reportFile = Join-Path $OutDir "FilesScrubber_$stamp.html"
 [IO.File]::WriteAllText($reportFile, $html, $utf8)
 [IO.File]::WriteAllText((Join-Path $OutDir 'latest.html'), $html, $utf8)

@@ -1,4 +1,4 @@
-<#
+﻿<#
   Sets up the nightly FilesScrubber scan in Task Scheduler.
     - starts at midnight (change with -At 23:30 etc.)
     - wakes the PC if it's asleep
@@ -36,8 +36,8 @@ Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Se
     -Description 'Scans drives nightly, finds what is eating disk space, and writes a report. Stops by 5 AM.' -Force | Out-Null
 
 Write-Host ''
-Write-Host "  Done! FilesScrubber will scan every night at $At and stop by 5 AM." -ForegroundColor Green
+Write-Host "  Done. Dumpé digs every night at $At and stops by 5 AM." -ForegroundColor Green
 Write-Host "  Reports go to: $(Join-Path $PSScriptRoot 'Reports')"
-Write-Host "  See the latest one any time with Open-Report.bat."
+Write-Host "  Open the latest one from Dumpé's tray icon."
 Write-Host ''
 Read-Host 'Press Enter to close'

@@ -88,7 +88,7 @@ static class App
         tray = new NotifyIcon();
         string ico = Path.Combine(Root, "lib", "app.ico");
         tray.Icon = File.Exists(ico) ? new Icon(ico, SystemInformation.SmallIconSize) : SystemIcons.Application;
-        tray.Text = "FilesScrubber";
+        tray.Text = "Dumpé";
 
         ContextMenuStrip menu = new ContextMenuStrip();
         miOpen = new ToolStripMenuItem("Open report", null, delegate { OpenReport(); });
@@ -184,7 +184,7 @@ static class App
         lastOpen = DateTime.Now;
         if (!File.Exists(Path.Combine(Reports, "latest.html")))
         {
-            Balloon("No report yet", "Running the first scan now - you'll get a notification when it's ready.", ToolTipIcon.Info);
+            Balloon("No report yet", "Dumpé is digging. You'll get a note when the report's ready.", ToolTipIcon.Info);
             StartScan();
             return;
         }
@@ -203,7 +203,7 @@ static class App
             string url = null;
             try { if (File.Exists(UrlFile)) url = File.ReadAllText(UrlFile).Trim(); } catch { }
             if (!string.IsNullOrEmpty(url)) { w.Stop(); w.Dispose(); Shell(url); }
-            else if (DateTime.Now > until || server.HasExited) { w.Stop(); w.Dispose(); Balloon("Report server didn't start", "Try Open-Report.bat in the FilesScrubber folder to see what went wrong.", ToolTipIcon.Warning); }
+            else if (DateTime.Now > until || server.HasExited) { w.Stop(); w.Dispose(); Log("Report server didn't start" + (server.HasExited ? " (exit code " + server.ExitCode + ")" : " in 20 s")); Balloon("The report didn't open", "Click to try again. Details are in tray.log.", ToolTipIcon.Warning); }
         };
         w.Start();
     }
@@ -229,10 +229,10 @@ static class App
     static void StartScan() { StartScan(null); }
     static void StartScan(string drive)
     {
-        if (IsScanning()) { Balloon("Already scanning", "You'll get a notification when it's done.", ToolTipIcon.Info); return; }
+        if (IsScanning()) { Balloon("Already digging", "You'll get a note when the report's ready.", ToolTipIcon.Info); return; }
         scan = RunPs("FilesScrubber.ps1", drive == null ? "" : "-Drives " + drive);
         wasScanning = true;
-        Balloon(drive == null ? "Scanning all drives" : "Scanning " + drive + ":", "This runs in the background. You'll get a notification when the report is ready.", ToolTipIcon.Info);
+        Balloon(drive == null ? "Digging through all drives" : "Digging through " + drive + ":", "You'll get a note when the report's ready.", ToolTipIcon.Info);
         Refresh();
     }
 
@@ -305,11 +305,11 @@ static class App
     static void Refresh()
     {
         bool scanning = IsScanning();
-        miScan.Text = scanning ? "Scanning now..." : "Scan now";
+        miScan.Text = scanning ? "Digging..." : "Scan now";
         miScan.Enabled = !scanning;
 
         string status = Path.Combine(Reports, "status.txt");
-        string tip = "FilesScrubber";
+        string tip = "Dumpé";
         if (File.Exists(status))
         {
             DateTime gen = DateTime.MinValue; bool partial = false;
@@ -333,7 +333,7 @@ static class App
             if (worst != null)
             {
                 double free = double.Parse(worst[1]), chg = double.Parse(worst[3]);
-                tip = "FilesScrubber - " + worst[0] + " " + Gb(free) + " free";
+                tip = "Dumpé - " + worst[0] + " " + Gb(free) + " free";
                 if (Math.Abs(chg) >= 1073741824 / 10.0) tip += (chg < 0 ? ", lost " : ", gained ") + Gb(Math.Abs(chg));
                 if (gen > lastNotified && !scanning)
                 {
@@ -344,13 +344,13 @@ static class App
                         if (d == worst || Math.Abs(c) >= 1073741824.0)
                             body += d[0] + " " + Gb(f) + " free" + (Math.Abs(c) >= 104857600 ? (c < 0 ? " (lost " : " (gained ") + Gb(Math.Abs(c)) + ")" : "") + "\n";
                     }
-                    Balloon(worstPct < 0.05 ? "Report ready - " + worst[0] + " is almost full!" : "New disk report ready", body.TrimEnd() + "\nClick to see what changed.", worstPct < 0.05 ? ToolTipIcon.Warning : ToolTipIcon.Info);
+                    Balloon(worstPct < 0.05 ? "Report's ready. " + worst[0] + " is almost full" : "Report's ready", body.TrimEnd(), worstPct < 0.05 ? ToolTipIcon.Warning : ToolTipIcon.Info);
                     lastNotified = gen;
                     try { File.WriteAllText(SeenFile, gen.ToString("s")); } catch { }
                 }
             }
         }
-        if (scanning) tip = "FilesScrubber - scanning...";
+        if (scanning) tip = "Dumpé - digging...";
         tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
         wasScanning = scanning;
 

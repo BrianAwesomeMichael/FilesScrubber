@@ -15,6 +15,7 @@
     <RootNamespace>FilesScrubber</RootNamespace>
     <Version>0.1.0</Version>
     <Product>Dumpé</Product>
+    <AssemblyTitle>Dumpé</AssemblyTitle>
     <Company>Meditech</Company>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>..\lib\app.ico</ApplicationIcon>

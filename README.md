@@ -1,6 +1,6 @@
-# FilesScrubber
+# Dumpé (FilesScrubber)
 
-Finds out where your disk space went, every night, while you sleep.
+A little gravedigger who digs through your drives every night and leaves a report of where your space went.
 
 ## Use it
 
@@ -43,4 +43,5 @@ Reports, logs and history are saved in `Reports\`. The last 30 reports are kept.
 - Installed copies live in `%LOCALAPPDATA%\Programs\FilesScrubber` (per user, no admin). `Reports\` and `config.json` there are kept across updates.
 - New PCs install from http://192.168.1.201/Meditech/updates/apps/FilesScrubber/FilesScrubber-Setup.exe once a version is published.
 - Updates come from MeditechUpdater (`app\FilesScrubber.csproj` compiles in its `MeditechUpdate.cs`). The tray app checks a minute after start and every 6 hours, and installs a new version when no scan is running and the report hasn't been opened for 20 minutes. The tray menu's **Version** line shows the status; click it to check now. Log: `%LOCALAPPDATA%\FilesScrubber\tray.log`.
+- `lib\dumpe\` holds Dumpé's poses and the Fraunces heading font (SIL Open Font License, `OFL.txt`). Each report embeds them, so it looks the same opened from a file or from the tray.
 - Builds happen in `E:\build\FilesScrubber` (`packaging\build-installer.ps1`), never in Dropbox. Publishing (`packaging\publish-update.ps1`) needs the signing key and releases token described in the MeditechUpdater README.
