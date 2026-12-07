@@ -243,7 +243,7 @@ dialog label{display:flex;gap:8px;align-items:flex-start;margin-top:12px;color:v
 
     <!-- MAP -->
     <section class="section" id="s-map">
-      <div class="top"><div><h1>Space map</h1><div class="sub">Every block is a file, sized by the space it takes. Blocks from the same folder share a color. <b>Click</b> to select · <b>double-click</b> to zoom into that folder · <span class="kbd">Esc</span> to go up.</div></div>
+      <div class="top"><div><h1>Space map</h1><div class="sub">Each block is a file. Same folder, same colour. Double-click to zoom in, <span class="kbd">Esc</span> to back out.</div></div>
         <div class="tools"><div class="seg" id="map-color"><button data-v="folder" class="on">Color by folder</button><button data-v="type">Color by file type</button></div><div class="seg" id="map-drives"></div></div></div>
       <div class="crumbs" id="crumbs"></div>
       <div class="mapwrap">
@@ -257,7 +257,7 @@ dialog label{display:flex;gap:8px;align-items:flex-start;margin-top:12px;color:v
 
     <!-- GROWTH -->
     <section class="section" id="s-growth">
-      <div class="top"><div><h1>What grew</h1><div class="sub">Folders that changed size between scans — the answer to “when, where, and why”.</div></div>
+      <div class="top"><div><h1>What grew</h1><div class="sub">Folders that changed size between scans.</div></div>
         <div class="tools"><div class="seg" id="g-period"><button data-v="last" class="on">Since last scan</button><button data-v="week">Past week</button><button data-v="month">Past month</button></div></div></div>
       <div class="tbar"><input class="input search" id="g-q" placeholder="Filter folders…"><label class="muted"><input type="checkbox" id="g-leaf" checked> Show only the folder actually responsible</label></div>
       <div id="g-table"></div>
@@ -351,7 +351,7 @@ const HINTS = [
   [/\\node_modules(\\|$)/i, 'node_modules', 'JavaScript packages. Reinstall with npm install.', 'safe'],
   [/\\(npm-cache|pip\\cache|Yarn\\Cache|\.nuget\\packages|\.gradle\\caches|\.cargo\\registry)(\\|$)/i, 'Package cache', 'Re-downloaded when needed.', 'safe'],
   [/\\\.git(\\|$)/i, 'Git history', 'Version history of a project.', 'keep'],
-  [/\.(vhdx?|vmdk|vdi|qcow2)$/i, 'Virtual disk', 'WSL/Docker/VM disk. Grows but never shrinks — compact it.', 'review'],
+  [/\.(vhdx?|vmdk|vdi|qcow2)$/i, 'Virtual disk', 'WSL/Docker/VM disk. Grows but never shrinks. Compact it.', 'review'],
   [/\\Docker(\\|$)/i, 'Docker', 'Containers & images. Use docker system prune.', 'review'],
   [/\.(gguf|safetensors|ckpt|pt|pth|onnx|bin)$|\\(huggingface|\.ollama|LM Studio|models)(\\|$)/i, 'AI models', 'Each model can be 2–30 GB. Delete ones you no longer use.', 'review'],
   [/\\steamapps\\common|\\Epic Games|\\GOG Games|\\XboxGames|\\Riot Games/i, 'Games', 'Move to another drive from the launcher.', 'review'],
@@ -442,7 +442,7 @@ document.addEventListener('click', async e => {
   try {
     if (act === 'open') { await api('open', { path: p }); }
     else if (act === 'recycle') {
-      dialog(`<h2>Send to Recycle Bin?</h2><p class="mono">${esc(p)}</p><p class="muted">${gb(size)} — still uses space until you empty the Recycle Bin (that's the safe undo window).</p>`,
+      dialog(`<h2>Send to Recycle Bin?</h2><p class="mono">${esc(p)}</p><p class="muted">${gb(size)}. It still takes space until you empty the Recycle Bin, so you can get it back.</p>`,
         async () => { const r = await api('recycle', { path: p }); markDone(p); toast(`Recycled <b>${esc(splitPath(p)[1])}</b>`, 'ok'); }, 'Recycle');
     }
     else if (act === 'delete') {
@@ -452,7 +452,7 @@ document.addEventListener('click', async e => {
     else if (act === 'move') {
       dialog(`<h2>Move to another drive</h2><p class="mono">${esc(p)}</p><p class="muted">${gb(size)}. Destination folder:</p><input type="text" class="input" style="width:100%" value="${esc(bestMoveTarget(p))}">
         <label><input type="checkbox" checked id="mv-link"> Leave a link behind so programs still find it at the old location (folders only)</label>`,
-        async d => { const dest = d.querySelector('input[type=text]').value.trim(); if (!dest) return false; await api('move', { path: p, dest, link: d.querySelector('#mv-link').checked }); markDone(p); toast('Move started in a separate window — you can keep working.', 'ok'); }, 'Move');
+        async d => { const dest = d.querySelector('input[type=text]').value.trim(); if (!dest) return false; await api('move', { path: p, dest, link: d.querySelector('#mv-link').checked }); markDone(p); toast('Move started in a separate window. You can keep working.', 'ok'); }, 'Move');
     }
     else if (act === 'clean') {
       const r = await api('clean', { path: p, days: 1 }); toast(`Cleaned <b>${esc(splitPath(p)[1] || p)}</b>: freed ${gb(r.freed)}${r.failed ? ` · ${num(r.failed)} files in use were skipped` : ''}`, 'ok'); markDone(p);
@@ -515,11 +515,9 @@ function driveOpts(sel) { sel.innerHTML = '<option value="">All drives</option>'
   const b = [];
   const gen = new Date(DATA.generated);
   $('#gen').innerHTML = `Scanned ${gen.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' })}`;
-  DRIVES.filter(d => d.free / d.size < .05).forEach(d => b.push(`<div class="banner bad">⚠️ <div><b>${d.letter} is almost full — only ${gb(d.free)} free.</b> Windows needs ~10–15% free to update and run smoothly. Start with <a href="#" data-go="temps">Temp &amp; caches</a>, then the <a href="#" data-go="map">space map</a>.</div></div>`));
+  DRIVES.filter(d => d.free / d.size < .05).forEach(d => b.push(`<div class="banner bad">⚠️ <div><b>${d.letter} is almost full: only ${gb(d.free)} free.</b> Windows needs ~10–15% free to update and run smoothly. Start with <a href="#" data-go="temps">Temp &amp; caches</a>, then the <a href="#" data-go="map">space map</a>.</div></div>`));
   const part = DRIVES.filter(d => d.partial && !d.notScanned);
-  if (part.length || (DATA.skipped || []).length) b.push(`<div class="banner warn">⏱ <div><b>The last scan ran out of time.</b> ${part.map(d => d.letter + ' was only partly scanned (its totals are lower than reality)').concat((DATA.skipped || []).map(s => s + ' was skipped — showing its previous results')).join('; ')}. Add huge folders you don't care about to <span class="mono">excludePaths</span> in config.json to speed it up.</div></div>`);
-  const never = DRIVES.filter(d => d.notScanned);
-  if (never.length) b.push(`<div class="banner">💡 <div><b>${never.map(d => d.letter).join(', ')} ${never.length > 1 ? "haven't" : "hasn't"} been scanned yet.</b> Use the <b>Scan</b> button on ${never.length > 1 ? 'their cards' : 'its card'} below, or wait for tonight's scan.</div></div>`);
+  if (part.length || (DATA.skipped || []).length) b.push(`<div class="banner warn">⏱ <div><b>The last scan ran out of time.</b> ${part.map(d => d.letter + ' was only partly scanned (its totals are lower than reality)').concat((DATA.skipped || []).map(s => s + ' was skipped, so these are its previous results')).join('; ')}. Add huge folders you don't care about to <span class="mono">excludePaths</span> in config.json to speed it up.</div></div>`);
   $('#banners').innerHTML = b.join('');
 })();
 
@@ -566,7 +564,7 @@ renderers.overview = function () {
     if (d.notScanned) return `<div class="card drive" data-map="${d.letter}" title="Open the space map for ${d.letter}"><div class="head" style="margin:0"><span class="letter">${d.letter}</span><span class="muted" style="flex:1;margin-left:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.label || 'Local disk')}</span><span class="tag">not scanned</span></div>
       <div style="margin-top:14px;display:flex;align-items:baseline;gap:8px"><span class="big" style="color:${col0}">${gb(d.free)}</span><span class="muted">free of ${gb(d.size)}</span></div>
       <div class="bar"><i style="width:${d.used / d.size * 100}%;background:var(--line2)"></i></div>
-      <div class="muted" style="font-size:12.5px;margin:10px 0 12px">Not scanned yet — scan it to see what's inside.</div>${scanBtn}</div>`;
+      <div style="margin-top:14px">${scanBtn}</div></div>`;
     const ch = prev ? (d.free - prev.f) : null;
     const unacc = Math.max(0, d.used - d.scanned);
     const col = pct < .05 ? 'var(--bad)' : pct < .15 ? 'var(--warn)' : 'var(--ok)';
@@ -574,7 +572,7 @@ renderers.overview = function () {
       <div style="margin-top:14px;display:flex;align-items:baseline;gap:8px"><span class="big" style="color:${col}">${gb(d.free)}</span><span class="muted">free of ${gb(d.size)}</span></div>
       ${ch !== null ? `<div style="font-size:12.5px;margin-top:4px" class="${ch < 0 ? 'delta-up' : 'delta-down'}">${ch < 0 ? '▼ lost ' + gb(-ch) : '▲ gained ' + gb(ch)} since last scan</div>` : ''}
       <div class="bar"><i style="width:${d.scanned / d.size * 100}%;background:linear-gradient(90deg,#e07b25,var(--lantern))"></i><i style="width:${unacc / d.size * 100}%;background:var(--faint)"></i></div>
-      <div class="legend"><span style="--c:var(--accent)">Files ${gb(d.scanned)}</span><span style="--c:var(--faint)" title="System-protected areas (restore points, other users, Windows internals) the scan couldn't read">Hidden/system ${gb(unacc)}</span>${d.cloudOnly ? `<span style="--c:var(--accent2)" title="Online-only cloud files — they don't use local space">Cloud-only ${gb(d.cloudOnly)}</span>` : ''}</div>
+      <div class="legend"><span style="--c:var(--accent)">Files ${gb(d.scanned)}</span><span style="--c:var(--faint)" title="System-protected areas (restore points, other users, Windows internals) the scan couldn't read">Hidden/system ${gb(unacc)}</span>${d.cloudOnly ? `<span style="--c:var(--accent2)" title="Online-only cloud files. They don't use local space.">Cloud-only ${gb(d.cloudOnly)}</span>` : ''}</div>
       ${spark(h)}
       <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:12px" class="faint"><span title="${esc(new Date(d.scannedAt).toLocaleString())}">Scanned ${ago(isoT(d.scannedAt)).replace('today', 'today ' + new Date(d.scannedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}${d.partial ? ' · partial' : ''}</span>${scanBtn}</div></div>`;
   }).join('');
@@ -761,8 +759,8 @@ function drawLegend() {
     if (!h) { mapHover = null; drawOverlay(); $('#tip').style.display = 'none'; return; }
     if (!mapHover || mapHover.leaf !== h.leaf) { mapHover = h; drawOverlay(); }
     const lf = h.leaf, p = leafPath(h), hi = hint(p), tp = $('#tip');
-    tp.innerHTML = lf.it.rest ? `<b>Small files</b> — ${gb(lf.it.v)}<div class="mono faint" style="margin-top:3px">${esc(p)}</div>`
-      : `<b>${esc(lf.it.file[0])}</b> — ${gb(lf.it.file[1])}<div class="mono faint" style="margin:3px 0">${esc(lf.it.parent.p)}</div>changed ${ago(lf.it.file[2])}${hi ? `<div style="margin-top:5px"><span class="tag ${hi.lvl}">${esc(hi.label)}</span> <span class="muted">${esc(hi.why)}</span></div>` : ''}`;
+    tp.innerHTML = lf.it.rest ? `<b>Small files</b>: ${gb(lf.it.v)}<div class="mono faint" style="margin-top:3px">${esc(p)}</div>`
+      : `<b>${esc(lf.it.file[0])}</b>: ${gb(lf.it.file[1])}<div class="mono faint" style="margin:3px 0">${esc(lf.it.parent.p)}</div>changed ${ago(lf.it.file[2])}${hi ? `<div style="margin-top:5px"><span class="tag ${hi.lvl}">${esc(hi.label)}</span> <span class="muted">${esc(hi.why)}</span></div>` : ''}`;
     tp.style.display = 'block'; tp.style.left = Math.min(e.clientX + 16, innerWidth - 440) + 'px'; tp.style.top = Math.min(e.clientY + 16, innerHeight - 130) + 'px';
   });
   cv.addEventListener('mouseleave', () => { mapHover = null; drawOverlay(); $('#tip').style.display = 'none'; });
@@ -951,7 +949,7 @@ renderers.temps = function () {
     const list = DATA.temps.filter(t => t.action === 'clean' && t.size > 0);
     dialog(`<h2>Clean ${list.length} temp &amp; cache folders?</h2><p class="muted">Deletes files older than a day in each (about ${gb(list.reduce((a, t) => a + t.size, 0))}). Files in use are skipped.</p>`, async () => {
       let freed = 0; for (const t of list) { try { const r = await api('clean', { path: t.path, days: 1 }); freed += r.freed || 0; markDone(t.path); } catch { } }
-      toast(`All done — freed <b>${gb(freed)}</b>.`, 'ok');
+      toast(`All done. Freed <b>${gb(freed)}</b>.`, 'ok');
     }, 'Clean all');
   };
 };
