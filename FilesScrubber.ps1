@@ -583,6 +583,7 @@ foreach ($f in Get-ChildItem -LiteralPath (Join-Path $Root 'lib\dumpe') -File -E
     if ($mime) { $art[$(if ($f.Extension -eq '.woff2') { 'font' } else { $f.BaseName })] = "data:$mime;base64," + [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName)) }
 }
 $artJson = if ($art.Count) { $art | ConvertTo-Json -Compress } else { '{}' }
+# lib\Api.cs BuildReport builds the same page from latest.json for the app window: change both together.
 $html = $template.Replace('/*__ART__*/{}', $artJson).Replace('/*__DATA__*/null', $json)
 $reportFile = Join-Path $OutDir "FilesScrubber_$stamp.html"
 [IO.File]::WriteAllText($reportFile, $html, $utf8)

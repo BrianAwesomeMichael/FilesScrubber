@@ -347,7 +347,7 @@ dialog label{display:flex;gap:8px;align-items:flex-start;margin-top:12px;color:v
       <div class="card db-setup" id="db-connect-card" hidden>
         <button class="btn pri" id="db-connect">Connect Dropbox</button>
         <div class="sub" id="db-connect-help">Dropbox opens in your browser. Sign in there and allow access.</div>
-        <button class="db-link" id="db-change-key">Change app key</button>
+        <button class="db-link" id="db-change-key">Change app key</button><button class="db-link" id="db-cancel" hidden>Cancel</button>
       </div>
       <div class="db-stack" id="db-results" hidden>
         <div class="card" id="db-usage"></div>
@@ -1280,6 +1280,7 @@ function renderDropbox() {
   $('#db-connect').disabled = dbActing || !!s?.connecting;
   $('#db-connect-help').textContent = s?.connecting ? 'Finish in your browser.' : 'Dropbox opens in your browser. Sign in there and allow access.';
   $('#db-change-key').hidden = !!s?.connecting;
+  $('#db-cancel').hidden = !s?.connecting;
   $('#db-tools').hidden = !s?.connected;
   $('#db-scan').disabled = dbActing || !!s?.scanning;
   $('#db-disconnect').disabled = dbActing;
@@ -1328,6 +1329,7 @@ $('#db-setup').onsubmit = async e => {
 };
 $('#db-change-key').onclick = () => { dbEditingKey = true; renderDropbox(); $('#db-key').focus(); };
 $('#db-connect').onclick = () => dropboxAction('connect');
+$('#db-cancel').onclick = () => dropboxAction('disconnect');
 $('#db-scan').onclick = () => dropboxAction('scan');
 $('#db-disconnect').onclick = () => dialog('<h2>Disconnect Dropbox?</h2><p>You can connect again with the same app key.</p>',
   () => dropboxAction('disconnect', {}, () => {
@@ -1439,6 +1441,7 @@ dbMap.addEventListener('mousemove', e => {
 });
 dbMap.addEventListener('mouseleave', dbHideTip);
 dbMap.addEventListener('click', e => {
+  if (e.target.closest('.tag')) return;
   const n = dbHit(e)?.chain[1]?.node;
   if (n) zoomDropbox(n);
 });

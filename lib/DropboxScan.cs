@@ -16,7 +16,7 @@ sealed class DropboxScan(
     const string Api = "https://api.dropboxapi.com/2/";
     const string TokenUrl = "https://api.dropboxapi.com/oauth2/token";
     readonly string directory = Path.Combine(dataDir, "dropbox");
-    readonly HttpClient http = handler is null ? new() : new(handler);
+    readonly HttpClient http = new(handler ?? new HttpClientHandler()) { Timeout = Timeout.InfiniteTimeSpan };
     readonly object gate = new();
     readonly CancellationTokenSource closing = new();
     CancellationTokenSource? operation;
@@ -81,15 +81,16 @@ sealed class DropboxScan(
                         if (!scanning) Start(connect: false);
                         break;
                     case "disconnect":
-                        File.Delete(Path.Combine(directory, "latest.json"));
-                        snapshot = null;
-                        File.Delete(Path.Combine(directory, "token.bin"));
+                        // Stop and forget first, so a file that can't be deleted never leaves a half-connected state.
                         operation?.Cancel();
                         operation = null;
-                        if (session is { } old) _ = Task.Run(() => Revoke(old, closing.Token));
+                        if (session is { } old) _ = Task.Run(() => Revoke(old, CancellationToken.None));
                         session = null;
+                        snapshot = null;
                         name = lastError = "";
                         connecting = scanning = false;
+                        File.Delete(Path.Combine(directory, "token.bin"));
+                        File.Delete(Path.Combine(directory, "latest.json"));
                         break;
                     default:
                         return Error("Unknown Dropbox action.");
@@ -246,8 +247,12 @@ sealed class DropboxScan(
             string displayName = await AccountName(current, ct);
             lock (gate)
             {
-                ct.ThrowIfCancellationRequested();
-                if (operation != work) throw new OperationCanceledException();
+                if (ct.IsCancellationRequested || operation != work)
+                {
+                    // Cancelled after Dropbox issued a token: give it back rather than leave it live.
+                    _ = Task.Run(() => Revoke(current, CancellationToken.None));
+                    throw new OperationCanceledException();
+                }
                 Save("token.bin", Dpapi(Encoding.UTF8.GetBytes(current.Refresh), protect: true));
                 session = current;
                 name = displayName;
@@ -299,43 +304,47 @@ sealed class DropboxScan(
 
         async Task Accept(TcpListener listener)
         {
+            var handlers = new List<Task>();
             try
             {
+                // Browsers open spare connections to localhost; read each one on its own so an idle one can't hold up the real callback.
                 while (!stop.IsCancellationRequested)
-                {
-                    var client = await listener.AcceptTcpClientAsync(stop.Token);
-                    bool handedOff = false;
-                    try
-                    {
-                        using var readTimeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
-                        readTimeout.CancelAfter(TimeSpan.FromSeconds(5));
-                        string line = await RequestLine(client.GetStream(), readTimeout.Token);
-                        var parts = line.Split(' ');
-                        if (parts.Length != 3 || parts[0] != "GET" || !parts[1].StartsWith("/?", StringComparison.Ordinal))
-                        {
-                            await Reply(client, "Open Connect in Dumpé to sign in.", false, readTimeout.Token);
-                            continue;
-                        }
-                        var query = System.Web.HttpUtility.ParseQueryString(parts[1][2..]);
-                        if (query["state"] != state)
-                        {
-                            await Reply(client, "This sign-in link is out of date. Try Connect again.", false, readTimeout.Token);
-                            continue;
-                        }
-                        string code = query["code"] ?? "";
-                        string error = query["error"] is { } reason
-                            ? ProviderError(query["error_description"] ?? reason, code, state)
-                            : code.Length == 0 ? "Dropbox did not send a sign-in code." : "";
-                        handedOff = result.TrySetResult(new Callback(client, code, error));
-                        if (handedOff) return;
-                    }
-                    catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException) { }
-                    finally { if (!handedOff) client.Dispose(); }
-                }
+                    handlers.Add(Handle(await listener.AcceptTcpClientAsync(stop.Token)));
             }
             catch (Exception ex) when ((stop.IsCancellationRequested || ct.IsCancellationRequested)
                 && ex is OperationCanceledException or ObjectDisposedException or SocketException or InvalidOperationException) { }
             catch (SocketException) { result.TrySetException(new DropboxError("The Dropbox sign-in listener stopped.")); }
+            await Task.WhenAll(handlers);
+        }
+
+        async Task Handle(TcpClient client)
+        {
+            bool handedOff = false;
+            try
+            {
+                using var readTimeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+                readTimeout.CancelAfter(TimeSpan.FromSeconds(30));
+                string line = await RequestLine(client.GetStream(), readTimeout.Token);
+                var parts = line.Split(' ');
+                if (parts.Length != 3 || parts[0] != "GET" || !parts[1].StartsWith("/?", StringComparison.Ordinal))
+                {
+                    if (line.Length > 0) await Reply(client, "Open Connect in Dumpé to sign in.", false, readTimeout.Token);
+                    return;
+                }
+                var query = System.Web.HttpUtility.ParseQueryString(parts[1][2..]);
+                if (query["state"] != state)
+                {
+                    await Reply(client, "This sign-in link is out of date. Try Connect again.", false, readTimeout.Token);
+                    return;
+                }
+                string code = query["code"] ?? "";
+                string error = query["error"] is { } reason
+                    ? ProviderError(query["error_description"] ?? reason, code, state)
+                    : code.Length == 0 ? "Dropbox did not send a sign-in code." : "";
+                handedOff = result.TrySetResult(new Callback(client, code, error));
+            }
+            catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or ObjectDisposedException) { }
+            finally { if (!handedOff) client.Dispose(); }
         }
     }
 
@@ -405,11 +414,23 @@ sealed class DropboxScan(
 
     async Task<HttpResponseMessage> Post(string url, string? access, Func<HttpContent?> content, CancellationToken ct)
     {
-        while (true)
+        for (int failures = 0; ; )
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = content() };
             if (access is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", access);
-            var response = await http.SendAsync(request, ct);
+            HttpResponseMessage response;
+            // A long scan is hundreds of calls: ride out a dropped connection or a stalled call instead of starting over.
+            using (var call = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                call.CancelAfter(TimeSpan.FromMinutes(2));
+                try { response = await http.SendAsync(request, call.Token); }
+                catch (Exception ex) when (!ct.IsCancellationRequested && ++failures <= 5
+                    && ex is HttpRequestException or OperationCanceledException)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(2 * failures), ct);
+                    continue;
+                }
+            }
             if ((int)response.StatusCode is not (429 or 503)) return response;
             var retry = response.Headers.RetryAfter;
             var delay = retry?.Delta ?? (retry?.Date - DateTimeOffset.UtcNow) ?? TimeSpan.FromSeconds(5);
@@ -504,12 +525,19 @@ sealed class DropboxScan(
         using var quota = await Call(current, "users/get_space_usage", null, ct);
         var usage = quota.RootElement;
         var allocation = usage.GetProperty("allocation");
-        var space = new
+        bool team = Get(allocation, ".tag") == "team";
+        long used = usage.GetProperty("used").GetInt64(), allocated = allocation.GetProperty("allocated").GetInt64();
+        if (team)
         {
-            used = usage.GetProperty("used").GetInt64(),
-            allocated = allocation.GetProperty("allocated").GetInt64(),
-            team = Get(allocation, ".tag") == "team"
-        };
+            // A team's allocation is the whole team's pool: compare like with like.
+            long mine = allocation.TryGetProperty("user_within_team_space_allocated", out var limit) ? limit.GetInt64() : 0;
+            if (mine > 0) allocated = mine;
+            else if (allocation.TryGetProperty("used", out var teamUsed)) used = teamUsed.GetInt64();
+        }
+        var space = new { used, allocated, team };
+        bool business;
+        using (var account = await Call(current, "users/get_current_account", null, ct))
+            business = account.RootElement.TryGetProperty("account_type", out var type) && Get(type, ".tag") == "business";
 
         var root = new Folder("");
         var index = new Dictionary<string, Folder>(StringComparer.OrdinalIgnoreCase) { [""] = root };
@@ -585,7 +613,7 @@ sealed class DropboxScan(
             cursor = Get(page.RootElement, "cursor");
         } while (cursor.Length > 0);
 
-        string local = (localFolder ?? FindLocal)();
+        string local = localFolder?.Invoke() ?? FindLocal(business);
         var tree = MakeTree(root, 0, root.Bytes * 0.0005, local);
         return JsonSerializer.SerializeToElement(new
         {
@@ -654,7 +682,9 @@ sealed class DropboxScan(
                 children.Add(new TreeNode($"({remaining} smaller folders)", (depth == 0 ? "" : path) + "/…", bytes, count, [], []));
             }
         }
-        bool missing = depth is 1 or 2 && local.Length > 0
+        // Names Windows can't hold get renamed by the Dropbox app, so don't call those missing.
+        bool missing = depth is 1 or 2 && local.Length > 0 && node.Name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+            && !node.Name.EndsWith('.') && !node.Name.EndsWith(' ')
             && !Directory.Exists(Path.Combine(local, path[1..].Replace('/', Path.DirectorySeparatorChar)));
         var direct = node.Biggest?.UnorderedItems.OrderByDescending(item => item.Priority)
             .Select(item => item.Element).ToList() ?? [];
@@ -664,7 +694,7 @@ sealed class DropboxScan(
     }
 
     static bool IsOwner(JsonElement entry) => entry.TryGetProperty("access_type", out var access)
-        && (Get(access, ".tag") == "owner" || Get(entry, "access_type") == "owner");
+        && Get(access, ".tag") == "owner";
 
     async Task<string> Owner(Session current, string id, CancellationToken ct)
     {
@@ -678,18 +708,18 @@ sealed class DropboxScan(
                 if (owner.Length > 0) return owner;
             }
         }
-        catch (DropboxError) { }
+        catch (Exception ex) when (ex is not OperationCanceledException) { }
         return "someone else";
     }
 
-    static string FindLocal()
+    static string FindLocal(bool business)
     {
         string[] locations =
         [
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
         ];
-        foreach (var account in new[] { "personal", "business" })
+        foreach (var account in new[] { business ? "business" : "personal" })
         foreach (string location in locations)
         {
             if (location.Length == 0) continue;
