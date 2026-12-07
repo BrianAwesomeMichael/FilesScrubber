@@ -1,0 +1,45 @@
+<!--
+  The tray app (FilesScrubber.exe, shown as Dumpé). Build it with packaging\build-installer.ps1, which builds
+  outside Dropbox (E:\build\FilesScrubber) and makes the installer. Updates come through MeditechUpdater.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>annotations</Nullable>
+    <!-- MeditechUpdate.cs relies on the implicit usings. -->
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>FilesScrubber</AssemblyName>
+    <RootNamespace>FilesScrubber</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>Dumpé</Product>
+    <Company>Meditech</Company>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <ApplicationIcon>..\lib\app.ico</ApplicationIcon>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+
+    <!-- One self-contained file: no .NET install needed on the PC. -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\lib\Tray.cs" Link="Tray.cs" />
+  </ItemGroup>
+
+  <!-- Automatic updates from GitHub Releases, shared with the other Meditech programs (builds in the read-only token).
+       MEDITECH_UPDATER points somewhere else if the Z: copy isn't reachable. -->
+  <PropertyGroup>
+    <MeditechUpdaterDir Condition="'$(MEDITECH_UPDATER)' != ''">$(MEDITECH_UPDATER)</MeditechUpdaterDir>
+    <MeditechUpdaterDir Condition="'$(MeditechUpdaterDir)' == ''">Z:\_SharedResources\Programs\I.T. Department\CustomPrograms\MeditechUpdater</MeditechUpdaterDir>
+  </PropertyGroup>
+  <Import Project="$(MeditechUpdaterDir)\lib\MeditechUpdate.targets" />
+
+</Project>

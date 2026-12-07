@@ -1,5 +1,7 @@
 # scan results: they list your own files and folders
 Reports/
-# built by Install-App.ps1
+# old in-folder build (builds now go to E:buildFilesScrubber)
 FilesScrubber.exe
 *.pdb
+app/bin/
+app/obj/

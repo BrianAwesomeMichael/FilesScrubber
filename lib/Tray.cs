@@ -1,5 +1,7 @@
-// FilesScrubber tray app. Compiled by Install-App.ps1 with the .NET Framework C# compiler (C# 5).
+// FilesScrubber tray app (shown as Dumpé). Built from app\FilesScrubber.csproj by packaging\build-installer.ps1.
+// Updates itself through MeditechUpdater (MeditechUpdate.cs is compiled in by the csproj).
 using System;
+using System.Reflection;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -23,6 +25,10 @@ static class App
     static string nextRun = "";
     static DateTime nextRunChecked = DateTime.MinValue;
     static bool wasScanning;
+    static Meditech.Updates.AppUpdate update;
+    static ToolStripMenuItem miVersion;
+    static string Version, LogFile;
+    static DateTime lastOpen = DateTime.MinValue;
 
     [STAThread]
     static void Main(string[] args)
@@ -40,11 +46,15 @@ static class App
         string dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FilesScrubber");
         Directory.CreateDirectory(dataDir);
         SeenFile = Path.Combine(dataDir, "last-notified.txt");
+        LogFile = Path.Combine(dataDir, "tray.log");
         if (File.Exists(SeenFile)) DateTime.TryParse(File.ReadAllText(SeenFile).Trim(), CultureInfo.InvariantCulture, DateTimeStyles.None, out lastNotified);
+        AssemblyInformationalVersionAttribute iv = typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
+        Version = iv != null ? iv.InformationalVersion.Split('+')[0] : "0.0.0";
 
         ui = new WindowsFormsSynchronizationContext();
         SynchronizationContext.SetSynchronizationContext(ui);
         BuildTray();
+        StartUpdates();
 
         Thread t = new Thread(delegate () { while (true) { evt.WaitOne(); ui.Post(delegate { OpenReport(); }, null); } });
         t.IsBackground = true; t.Start();
@@ -102,12 +112,55 @@ static class App
         menu.Items.Add(new ToolStripMenuItem("Action log", null, delegate { string f = Path.Combine(Reports, "actions.log"); if (File.Exists(f)) Shell("notepad.exe", "\"" + f + "\""); else Balloon("Nothing yet", "No files have been deleted or moved yet.", ToolTipIcon.Info); }));
         menu.Items.Add(miStartup);
         menu.Items.Add(new ToolStripSeparator());
+        miVersion = new ToolStripMenuItem("Version " + Version, null, delegate { if (update != null) update.CheckNow(); });
+        miVersion.ToolTipText = "Click to check for updates now";
+        menu.Items.Add(miVersion);
         menu.Items.Add(new ToolStripMenuItem("Exit", null, delegate { Quit(); }));
+        menu.Opening += delegate { miVersion.Text = "Version " + Version + (update != null ? " - " + update.Status.TrimEnd('.') : ""); };
         tray.ContextMenuStrip = menu;
         tray.DoubleClick += delegate { OpenReport(); };
         tray.MouseClick += delegate (object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenReport(); };
         tray.BalloonTipClicked += delegate { OpenReport(); };
         tray.Visible = true;
+    }
+
+    // ---------- updates (MeditechUpdater) ----------
+    static void StartUpdates()
+    {
+        try
+        {
+            update = Meditech.Updates.AppUpdate.Start("FilesScrubber", Version,
+                isIdle: IsIdle,
+                info: Log, warn: Log,
+                exitApp: delegate { ui.Post(delegate { Quit(); }, null); },
+                whenIdle: "when no scan is running and the report hasn't been opened for 20 minutes",
+                updated: delegate (string v) { ui.Post(delegate { Balloon("Updated to " + v, "Dumpé updated itself.", ToolTipIcon.Info); }, null); });
+        }
+        catch (Exception ex) { Log("Updates: couldn't start: " + ex.Message); }
+    }
+
+    // Safe to close for an update: no scan running, and the report isn't in use (the installer restarts the app).
+    static bool IsIdle()
+    {
+        if (IsScanning()) return false;
+        Process s = server;
+        if (s != null && !s.HasExited && DateTime.Now - lastOpen < TimeSpan.FromMinutes(20)) return false;
+        return true;
+    }
+
+    static readonly object logLock = new object();
+    static void Log(string line)
+    {
+        lock (logLock)
+        {
+            try
+            {
+                FileInfo fi = new FileInfo(LogFile);
+                if (fi.Exists && fi.Length > 512 * 1024) File.Delete(LogFile);
+                File.AppendAllText(LogFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + line + Environment.NewLine);
+            }
+            catch { }
+        }
     }
 
     // ---------- actions ----------
@@ -128,6 +181,7 @@ static class App
 
     static void OpenReport()
     {
+        lastOpen = DateTime.Now;
         if (!File.Exists(Path.Combine(Reports, "latest.html")))
         {
             Balloon("No report yet", "Running the first scan now - you'll get a notification when it's ready.", ToolTipIcon.Info);

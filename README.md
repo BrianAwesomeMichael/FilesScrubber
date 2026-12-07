@@ -6,7 +6,9 @@ Finds out where your disk space went, every night, while you sleep.
 
 | Double-click | What it does |
 |---|---|
-| **Install-App.bat** | Installs the tray app: Start Menu entry, tray icon by the clock, starts with Windows, and a notification when each nightly report is ready. |
+| **Install-App.bat** | Builds the installer from this folder and installs Dumpé on this PC: Start Menu entry, tray icon by the clock, starts with Windows, and a notification when each nightly report is ready. |
+| **Publish Update.bat** | Builds the next version and publishes it through MeditechUpdater. Every PC with Dumpé updates itself within about 6 hours. |
+| **Copy To Dropbox.bat** | Copies the last build to `Dropbox\Builds\FilesScrubber\latest`. |
 | **Install-Nightly-Scan.bat** | One-time setup. Scans every night at midnight, wakes the PC, stops by 5 AM. |
 | **Open-Report.bat** | Opens the latest report with working buttons. Keep its window open while you use the report. |
 | **Run-Scan-Now.bat** | Scans right now instead of waiting for midnight. |
@@ -33,3 +35,10 @@ Core Windows and user folders are blocked. Every action is written to `Reports\a
 - `moveTarget`: default destination for **Move**.
 
 Reports, logs and history are saved in `Reports\`. The last 30 reports are kept.
+
+## Installing and updates
+
+- Installed copies live in `%LOCALAPPDATA%\Programs\FilesScrubber` (per user, no admin). `Reports\` and `config.json` there are kept across updates.
+- New PCs install from http://192.168.1.201/Meditech/updates/apps/FilesScrubber/FilesScrubber-Setup.exe once a version is published.
+- Updates come from MeditechUpdater (`app\FilesScrubber.csproj` compiles in its `MeditechUpdate.cs`). The tray app checks a minute after start and every 6 hours, and installs a new version when no scan is running and the report hasn't been opened for 20 minutes. The tray menu's **Version** line shows the status; click it to check now. Log: `%LOCALAPPDATA%\FilesScrubber\tray.log`.
+- Builds happen in `E:\build\FilesScrubber` (`packaging\build-installer.ps1`), never in Dropbox. Publishing (`packaging\publish-update.ps1`) needs the signing key and releases token described in the MeditechUpdater README.
