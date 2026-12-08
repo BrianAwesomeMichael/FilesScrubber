@@ -1,5 +1,5 @@
 ﻿<#
-Publishes a new version of Dumpé (FilesScrubber). Every PC that has it installed downloads it from GitHub within
+Publishes a new version of Dumpé. Every PC that has it installed downloads it from GitHub within
 ~6 hours (anywhere with internet) and installs it by itself once no scan is running and the report isn't in use.
 Publish only when the CEO says so.
 
@@ -13,7 +13,7 @@ Publish only when the CEO says so.
 This raises <Version> in app\FilesScrubber.csproj, builds with the update token built in (it stops without it),
 makes the installer (build-installer.ps1), then signs and publishes it with Meditech's publish script
 (Z:\_SharedResources\Programs\I.T. Department\CustomPrograms\MeditechUpdater\publish.ps1, or $env:MEDITECH_UPDATER).
-New PCs install from http://192.168.1.201/Meditech/updates/apps/FilesScrubber/FilesScrubber-Setup.exe.
+New PCs install from http://192.168.1.201/Meditech/updates/apps/Dumpe/Dumpe-Setup.exe.
 Commit the version change afterwards. To undo a bad version, publish a newer number built from the good code.
 #>
 [CmdletBinding(DefaultParameterSetName = 'Build')]
@@ -32,12 +32,12 @@ if (-not (Test-Path $publish)) { throw "Can't find Meditech's publish script ($p
 $extra = @{}
 if ($KeyFile) { $extra.KeyFile = $KeyFile }
 
-if ($PSCmdlet.ParameterSetName -eq 'Rollout') { & $publish -App FilesScrubber -SetRollout $SetRollout -Pilot $Pilot; return }
+if ($PSCmdlet.ParameterSetName -eq 'Rollout') { & $publish -App Dumpe -SetRollout $SetRollout -Pilot $Pilot; return }
 
 $csproj = Join-Path $root 'app\FilesScrubber.csproj'
 $xml = [IO.File]::ReadAllText($csproj)
 $current = [version]([regex]::Match($xml, '<Version>([^<]+)</Version>').Groups[1].Value)
-$published = & $publish -App FilesScrubber -Published
+$published = & $publish -App Dumpe -Published
 if ($published) { $published = [version]$published }
 
 if ($Version) { $new = [version]$Version }
@@ -53,4 +53,4 @@ $xml = [regex]::Replace($xml, '<Version>[^<]+</Version>', "<Version>$($new.ToStr
 [IO.File]::WriteAllText($csproj, $xml, (New-Object System.Text.UTF8Encoding $false))
 
 $setup = & (Join-Path $PSScriptRoot 'build-installer.ps1') -RequireToken -BuildDir $BuildDir | Select-Object -Last 1
-& $publish -App FilesScrubber -Installer $setup -Version $new.ToString(3) -Notes $Notes -Pilot $Pilot @extra
+& $publish -App Dumpe -Installer $setup -Version $new.ToString(3) -Notes $Notes -Pilot $Pilot @extra

@@ -1,5 +1,5 @@
 ﻿<#
-  FilesScrubber - nightly disk space detective.
+  Dumpé - nightly disk space detective.
   Scans your drives, figures out what is eating space (and what changed since last time),
   then writes an HTML report. Open it with Open-Report.bat to act on what it found.
 
@@ -104,7 +104,7 @@ $scanDeadline = $stopAt.AddMinutes(-4)   # leave time to write the report
 function TimeLeft { (Get-Date) -lt $scanDeadline }
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-Log "FilesScrubber started. Admin=$isAdmin. Will stop by $($stopAt.ToString('ddd HH:mm'))."
+Log "Dumpé started. Admin=$isAdmin. Will stop by $($stopAt.ToString('ddd HH:mm'))."
 
 Add-Type -TypeDefinition (Get-Content -LiteralPath (Join-Path $Root 'lib\Scanner.cs') -Raw) -Language CSharp
 
@@ -585,13 +585,13 @@ foreach ($f in Get-ChildItem -LiteralPath (Join-Path $Root 'lib\dumpe') -File -E
 $artJson = if ($art.Count) { $art | ConvertTo-Json -Compress } else { '{}' }
 # lib\Api.cs BuildReport builds the same page from latest.json for the app window: change both together.
 $html = $template.Replace('/*__ART__*/{}', $artJson).Replace('/*__DATA__*/null', $json)
-$reportFile = Join-Path $OutDir "FilesScrubber_$stamp.html"
+$reportFile = Join-Path $OutDir "Dumpe_$stamp.html"
 [IO.File]::WriteAllText($reportFile, $html, $utf8)
 [IO.File]::WriteAllText((Join-Path $OutDir 'latest.html'), $html, $utf8)
 [IO.File]::WriteAllText((Join-Path $OutDir 'latest.json'), $json, $utf8)
 
 # tidy old reports / logs
-Get-ChildItem -LiteralPath $OutDir -Filter 'FilesScrubber_*.html' | Sort-Object LastWriteTime -Descending | Select-Object -Skip ([int]$cfg.keepReports) | Remove-Item -Force
+Get-ChildItem -LiteralPath $OutDir -Filter '*_*.html' | Where-Object { $_.Name -match '^(Dumpe|FilesScrubber)_\d' } | Sort-Object LastWriteTime -Descending | Select-Object -Skip ([int]$cfg.keepReports) | Remove-Item -Force
 Get-ChildItem -LiteralPath $LogDir -Filter '*.log' | Sort-Object LastWriteTime -Descending | Select-Object -Skip 60 | Remove-Item -Force
 
 # small status file for the report window and notification
@@ -613,7 +613,7 @@ Log ("Done in {0:N0} min. Report: {1}" -f ($finished - $started).TotalMinutes, $
 if ($Scheduled -and $statusWritten) {
     if (Test-DesktopSession) { Show-ReportToast $statusPath }
     else {
-        try { Start-ScheduledTask -TaskName 'FilesScrubber Nightly Notification' -ErrorAction Stop }
+        try { Start-ScheduledTask -TaskName 'Dumpe Nightly Notification' -ErrorAction Stop }
         catch { } # No interactive session or no companion task.
     }
 }

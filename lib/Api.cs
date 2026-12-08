@@ -88,9 +88,9 @@ sealed class Api(string root, string reports, string token, ReportActions action
         }
     }
 
-    // The installed page plus the last scan's data, as FilesScrubber.ps1 writes latest.html, so an update shows
+    // The installed page plus the last scan's data, as Dumpe.ps1 writes latest.html, so an update shows
     // its new page right away instead of after the next scan. Null falls back to the saved latest.html.
-    // Mirrors the page-building lines in FilesScrubber.ps1 (art from lib\dumpe, data at /*__DATA__*/null): change both
+    // Mirrors the page-building lines in Dumpe.ps1 (art from lib\dumpe, data at /*__DATA__*/null): change both
     // together. The art is read once per run of the app.
     byte[]? BuildReport()
     {

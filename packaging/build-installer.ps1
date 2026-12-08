@@ -1,5 +1,5 @@
 ﻿<#
-Builds the Dumpé (FilesScrubber) installer: <build folder>\installer\Dumpe-Setup-<version>.exe (per user, no admin).
+Builds the Dumpé installer: <build folder>\installer\Dumpe-Setup-<version>.exe (per user, no admin).
 
   .\packaging\build-installer.ps1                  # build the desktop app, gather the files, make the installer
   .\packaging\build-installer.ps1 -RequireToken    # stop if the update token is missing (publish-update.ps1 uses it)
@@ -45,7 +45,7 @@ $stage = Join-Path $BuildDir 'package'
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item $exe $stage
-foreach ($f in 'FilesScrubber.ps1', 'Install-NightlyTask.ps1', 'config.json', 'README.md') {
+foreach ($f in 'Dumpe.ps1', 'Install-NightlyTask.ps1', 'config.json', 'README.md') {
     Copy-Item (Join-Path $root $f) $stage
 }
 $lib = New-Item -ItemType Directory -Force (Join-Path $stage 'lib')

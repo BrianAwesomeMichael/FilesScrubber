@@ -7,8 +7,8 @@ using System.Text.RegularExpressions;
 
 static class App
 {
-    const string TaskName = "FilesScrubber Nightly Scan";
-    const string NotificationTask = "FilesScrubber Nightly Notification";
+    const string TaskName = "Dumpe Nightly Scan";
+    const string NotificationTask = "Dumpe Nightly Notification";
     const string ActivationWindow = "FilesScrubberTray_activation";
     const string AppId = "Meditech.Dumpe";
     static readonly string Root = AppContext.BaseDirectory;
@@ -106,7 +106,7 @@ static class App
     {
         try
         {
-            update = Meditech.Updates.AppUpdate.Start("FilesScrubber", Version,
+            update = Meditech.Updates.AppUpdate.Start("Dumpe", Version,
                 isIdle: () => window.IsIdle && !actions.IsScanning(),
                 info: Log, warn: Log,
                 exitApp: () =>
@@ -176,7 +176,8 @@ static class App
         }
         catch (Exception ex)
         {
-            if (ex is not COMException) Log("Nightly scan: " + ex.Message);
+            // No task yet (0x80070002 arrives as FileNotFoundException) just means the nightly scan is off.
+            if (ex is not COMException && ex.HResult != unchecked((int)0x80070002)) Log("Nightly scan: " + ex.Message);
             return ("", false);
         }
     }
@@ -194,7 +195,7 @@ static class App
                     .Contains(mode, StringComparer.OrdinalIgnoreCase)) continue;
             string script = file.Groups[1].Success ? file.Groups[1].Value : file.Groups[2].Value;
             if (Path.IsPathFullyQualified(script) && string.Equals(Path.GetFullPath(script),
-                    Path.Combine(Root, "FilesScrubber.ps1"), StringComparison.OrdinalIgnoreCase)) return true;
+                    Path.Combine(Root, "Dumpe.ps1"), StringComparison.OrdinalIgnoreCase)) return true;
         }
         return false;
     }

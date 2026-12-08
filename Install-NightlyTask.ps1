@@ -1,5 +1,5 @@
 ﻿<#
-  Sets up the nightly FilesScrubber scan in Task Scheduler.
+  Sets up the nightly Dumpé scan in Task Scheduler.
     - starts at midnight (change with -At 23:30 etc.)
     - wakes the PC if it's asleep
     - stops at 5 AM (the script stops itself and saves what it found; the task has a hard limit too)
@@ -8,8 +8,9 @@
 #>
 param([string]$At = '00:00', [switch]$Remove, [string]$ForUser, [switch]$NotificationsOnly)
 
-$TaskName = 'FilesScrubber Nightly Scan'
-$NotificationTask = 'FilesScrubber Nightly Notification'
+$TaskName = 'Dumpe Nightly Scan'
+$NotificationTask = 'Dumpe Nightly Notification'
+$OldTasks = 'FilesScrubber Nightly Scan', 'FilesScrubber Nightly Notification'   # the app's old name
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $ForUser) { $ForUser = "$env:USERDOMAIN\$env:USERNAME" }
 if (-not $isAdmin) {
@@ -20,6 +21,8 @@ if (-not $isAdmin) {
     exit
 }
 
+foreach ($old in $OldTasks) { Unregister-ScheduledTask -TaskName $old -Confirm:$false -ErrorAction SilentlyContinue }
+
 if ($Remove) {
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
     Unregister-ScheduledTask -TaskName $NotificationTask -Confirm:$false -ErrorAction SilentlyContinue
@@ -27,7 +30,7 @@ if ($Remove) {
     Read-Host 'Press Enter to close'; exit
 }
 
-$script = Join-Path $PSScriptRoot 'FilesScrubber.ps1'
+$script = Join-Path $PSScriptRoot 'Dumpe.ps1'
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`" -Scheduled" -WorkingDirectory $PSScriptRoot
 $trigger = New-ScheduledTaskTrigger -Daily -At $At
 $settings = New-ScheduledTaskSettingsSet -WakeToRun -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `

@@ -258,7 +258,7 @@ sealed class ReportActions(string root, string reports, DropboxScan dropbox)
         startedScan?.Dispose();
         startedScan = null;
 
-        var start = PowerShell("FilesScrubber.ps1", hidden: true);
+        var start = PowerShell("Dumpe.ps1", hidden: true);
         if (IsDrive(drive))
         {
             start.ArgumentList.Add("-Drives");

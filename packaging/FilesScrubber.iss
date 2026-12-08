@@ -44,6 +44,7 @@ UninstallDisplayIcon={app}\Dumpe.exe
 Type: files; Name: "{userprograms}\FilesScrubber.lnk"
 Type: files; Name: "{app}\Open-Report.ps1"
 Type: files; Name: "{app}\FilesScrubber.exe"
+Type: files; Name: "{app}\FilesScrubber.ps1"
 
 [Files]
 Source: "Migrate-LegacyInstall.ps1"; Flags: dontcopy
@@ -52,9 +53,10 @@ Source: "{#Stage}\config.json"; DestDir: "{app}"; Flags: onlyifdoesntexist unins
 
 [Registry]
 ; What's installed, and where (for IT).
-Root: HKCU; Subkey: "Software\Meditech\Apps\FilesScrubber"; ValueType: string; ValueName: "Version"; ValueData: "{#AppVersion}"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Meditech\Apps\FilesScrubber"; ValueType: string; ValueName: "InstallDir"; ValueData: "{app}"
-Root: HKCU; Subkey: "Software\Meditech\Apps\FilesScrubber"; ValueType: string; ValueName: "Exe"; ValueData: "Dumpe.exe"
+Root: HKCU; Subkey: "Software\Meditech\Apps\FilesScrubber"; ValueType: none; Flags: deletekey
+Root: HKCU; Subkey: "Software\Meditech\Apps\Dumpe"; ValueType: string; ValueName: "Version"; ValueData: "{#AppVersion}"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Meditech\Apps\Dumpe"; ValueType: string; ValueName: "InstallDir"; ValueData: "{app}"
+Root: HKCU; Subkey: "Software\Meditech\Apps\Dumpe"; ValueType: string; ValueName: "Exe"; ValueData: "Dumpe.exe"
 ; Remove the old startup entry.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "FilesScrubber"; Flags: deletevalue
 ; Clicking a report toast opens the desktop app.

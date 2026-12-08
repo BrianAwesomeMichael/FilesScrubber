@@ -1,4 +1,4 @@
-// Fast disk scanner used by FilesScrubber.ps1 (compiled at runtime with Add-Type, C# 5 syntax).
+// Fast disk scanner used by Dumpe.ps1 (compiled at runtime with Add-Type, C# 5 syntax).
 using System;
 using System.Collections.Generic;
 using System.IO;
