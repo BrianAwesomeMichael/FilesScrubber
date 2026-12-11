@@ -16,7 +16,17 @@ sealed class ReportWindow : Form, IMessageFilter
     readonly ReportActions actions;
     readonly Action<string> openExternal, log;
     FormWindowState lastState;
-    bool showingEmpty;
+    readonly TableLayoutPanel startup = new() { Dock = DockStyle.Fill, BackColor = Night, ColumnCount = 1, RowCount = 3 };
+    readonly Label startupMessage = new() { AutoSize = true, Anchor = AnchorStyles.None, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 12f) };
+    // Cream button, dark text: the form's navy would otherwise leave black text on dark blue.
+    readonly Button startupAction = new()
+    {
+        AutoSize = true, Anchor = AnchorStyles.None, FlatStyle = FlatStyle.Flat, Padding = new Padding(10, 4, 10, 4),
+        Margin = new Padding(0, 14, 0, 0), BackColor = Color.FromArgb(0xFF, 0xF0, 0xD0), ForeColor = Night,
+        UseVisualStyleBackColor = false
+    };
+    readonly System.Windows.Forms.Timer loadTimeout = new() { Interval = 20000 };
+    bool loadingReport;
     volatile bool minimized;
     long lastInput = Stopwatch.GetTimestamp();
 
@@ -60,8 +70,40 @@ sealed class ReportWindow : Form, IMessageFilter
         Application.AddMessageFilter(this);
         FormClosed += (_, _) => SavePlacement();
         Controls.Add(view);
-        waitForReport.Tick += (_, _) => { if (File.Exists(latest) && !actions.IsScanning()) LoadReport(); };
-        Shown += async (_, _) => await InitializeAsync();
+        startup.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        startup.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        startup.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        var content = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, Anchor = AnchorStyles.None, WrapContents = false };
+        content.Controls.Add(startupMessage);
+        content.Controls.Add(startupAction);
+        startup.Controls.Add(content, 0, 1);
+        Controls.Add(startup);
+        startup.BringToFront();
+        startupAction.Click += (_, _) =>
+        {
+            if (File.Exists(latest)) { openExternal(latest); return; }
+            actions.StartAllDrives();
+            ShowScanStatus();
+        };
+        loadTimeout.Tick += (_, _) => ShowReportFailure("The embedded report did not load within 20 seconds.");
+        waitForReport.Tick += async (_, _) =>
+        {
+            if (File.Exists(latest) && !actions.IsScanning())
+            {
+                waitForReport.Stop();
+                await InitializeAsync();
+            }
+            else ShowScanStatus();
+        };
+        Shown += async (_, _) =>
+        {
+            if (File.Exists(latest)) await InitializeAsync();
+            else
+            {
+                ShowScanStatus();
+                waitForReport.Start();
+            }
+        };
     }
 
     public void BringForward()
@@ -82,6 +124,10 @@ sealed class ReportWindow : Form, IMessageFilter
 
     async Task InitializeAsync()
     {
+        loadingReport = true;
+        startupMessage.Text = "Opening your disk report…";
+        startupAction.Hide();
+        loadTimeout.Start();
         try
         {
             var environment = await CoreWebView2Environment.CreateAsync(
@@ -102,7 +148,7 @@ sealed class ReportWindow : Form, IMessageFilter
             if (IsDisposed) return;
             web.NavigationStarting += (_, args) =>
             {
-                if (showingEmpty && args.Uri == "about:blank") return;
+
                 if (Uri.TryCreate(args.Uri, UriKind.Absolute, out var uri) &&
                     Api.IsReportOrigin(uri) && uri.AbsolutePath == "/latest.html") return;
                 args.Cancel = true;
@@ -118,65 +164,50 @@ sealed class ReportWindow : Form, IMessageFilter
                 if (args.WebMessageAsJson == "\"desktop-input\"" &&
                     Uri.TryCreate(args.Source, UriKind.Absolute, out var source) && Api.IsReportOrigin(source))
                     MarkInput();
-                if (showingEmpty && args.Source == "about:blank" &&
-                    args.WebMessageAsJson == JsonSerializer.Serialize(token)) actions.StartAllDrives();
             };
-
-            if (File.Exists(latest)) LoadReport();
-            else ShowEmpty();
+            web.NavigationCompleted += (_, args) =>
+            {
+                // Startup navigation may also complete for WebView2's initial blank document.
+                if (!loadingReport || !Uri.TryCreate(web.Source, UriKind.Absolute, out var uri) ||
+                    !Api.IsReportOrigin(uri) || uri.AbsolutePath != "/latest.html") return;
+                if (!args.IsSuccess || args.HttpStatusCode >= 400)
+                {
+                    ShowReportFailure($"Navigation failed: {args.WebErrorStatus}, HTTP {args.HttpStatusCode}.");
+                    return;
+                }
+                loadingReport = false;
+                loadTimeout.Stop();
+                startup.Hide();
+            };
+            web.ProcessFailed += (_, args) => ShowReportFailure($"WebView2 process failed: {args.ProcessFailedKind}.");
+            if (loadingReport) web.Navigate(Api.Origin + "/latest.html?t=" + token);
         }
         catch (Exception ex)
         {
-            if (IsDisposed) return;
-            log("Report window: " + ex.Message);
-            waitForReport.Stop();
-            view.Hide();
-            Controls.Add(new Label
-            {
-                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
-                Text = "Couldn't open the report. See app.log."
-            });
+            if (!IsDisposed) ShowReportFailure(ex.Message);
         }
     }
 
-    void LoadReport()
+    void ShowScanStatus()
     {
-        waitForReport.Stop();
-        showingEmpty = false;
-        view.CoreWebView2.Navigate(Api.Origin + "/latest.html?t=" + token);
+        bool scanning = actions.IsScanning();
+        startupMessage.Text = scanning
+            ? "Digging through your drives…\nThe report opens when the scan finishes."
+            : "First disk scan\nScan your drives to see what is taking up space.";
+        startupAction.Text = "Scan all drives";
+        startupAction.Visible = !scanning;
     }
 
-    void ShowEmpty()
+    void ShowReportFailure(string reason)
     {
-        var template = File.ReadAllText(Path.Combine(root, "lib", "report.html"));
-        int start = template.IndexOf("<style>", StringComparison.Ordinal) + "<style>".Length;
-        string styles = template[start..template.IndexOf("</style>", start, StringComparison.Ordinal)];
-        string artDir = Path.Combine(root, "lib", "dumpe");
-        string art = Convert.ToBase64String(File.ReadAllBytes(Path.Combine(artDir, "sleeping.webp")));
-        string font = Convert.ToBase64String(File.ReadAllBytes(Path.Combine(artDir, "fraunces-700.woff2")));
-        showingEmpty = true;
-        view.NavigateToString($$"""
-            <!doctype html>
-            <html lang="en">
-            <meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>Dumpé</title>
-            <style>
-            {{styles}}
-            @font-face{font-family:Fraunces;src:url(data:font/woff2;base64,{{font}});font-weight:700}
-            body{min-height:100vh;display:grid;place-items:center;padding:24px}
-            main.card{text-align:center;width:min(100%,440px);padding:32px}
-            main h1{font:700 30px var(--serif)}
-            main img{width:160px;max-width:100%}
-            </style>
-            <main class="card">
-              <img alt="" src="data:image/webp;base64,{{art}}">
-              <h1>Nothing dug up yet</h1>
-              <button class="btn pri" onclick="window.chrome.webview.postMessage('{{token}}')">Scan all drives</button>
-            </main>
-            </html>
-            """);
-        waitForReport.Start();
+        loadingReport = false;
+        loadTimeout.Stop();
+        log("Report window: " + reason);
+        startupMessage.Text = "Dumpe couldn't open the embedded report.\nDetails are in %LOCALAPPDATA%\\Dumpe\\app.log.";
+        startupAction.Text = "Open saved report in browser";
+        startupAction.Visible = File.Exists(latest);
+        startup.Show();
+        startup.BringToFront();
     }
 
     void OpenExternal(string address)
@@ -222,6 +253,7 @@ sealed class ReportWindow : Form, IMessageFilter
         {
             Application.RemoveMessageFilter(this);
             waitForReport.Dispose();
+            loadTimeout.Dispose();
             appIcon?.Dispose();
         }
         base.Dispose(disposing);
